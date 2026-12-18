@@ -42,7 +42,7 @@ export default function SpatialWorld({ perf }: SpatialWorldProps) {
       className="w-full h-full block"
     >
       <color attach="background" args={['#070709']} />
-      <fog attach="fog" args={['#070709', 11, 36]} />
+      <fogExp2 attach="fog" args={['#070709', 0.024]} />
 
       {/* Live Theme-Reactive Studio HDR Lightformer Environment (Zero External HDR Downloads) */}
       <Environment key={themeId} resolution={256} frames={1}>

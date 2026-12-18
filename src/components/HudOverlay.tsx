@@ -61,8 +61,9 @@ function smoothBand(p: number, enterStart: number, enterEnd: number, exitStart: 
 }
 
 const IJEN_PRESET_BUTTONS: { id: IjenPresetId; label: string }[] = [
-  { id: 'caldera', label: 'CALDERA' },
+  { id: 'caldera', label: 'CALDERA RIDGE' },
   { id: 'crater', label: 'CRATER DIVE' },
+  { id: 'bluefire', label: 'BLUE FIRE' },
   { id: 'dvrp', label: 'DVRP ROUTE' },
 ];
 
@@ -199,9 +200,9 @@ export default function HudOverlay() {
         <div ref={c1LeftRef} className="spatial-layer max-w-3xl">
           <div className="inline-flex items-center gap-2 rounded-full monolith-glass px-3 py-1 font-mono text-[10px] tracking-[0.22em] theme-secondary mb-4">
             <Sparkles className="w-3 h-3 theme-primary" />
-            CHAMBER 01 // MONOLITH GENESIS v3.0
+            CHAMBER 01 // DIRECTOR&apos;S CUT v4.0
           </div>
-          <h1 className="font-display text-3xl sm:text-5xl lg:text-6xl xl:text-7xl font-bold tracking-[-0.03em] leading-[0.94] theme-ink">
+          <h1 className="font-display text-3xl sm:text-5xl lg:text-6xl xl:text-[68px] font-bold tracking-[-0.035em] leading-[0.94] theme-ink">
             ACHMAD
             <br />
             TAUFIQURRACHMAN
@@ -213,19 +214,19 @@ export default function HudOverlay() {
           ref={c1RightRef}
           className="spatial-layer flex flex-col sm:flex-row sm:items-end justify-between gap-4"
         >
-          <div className="monolith-glass rounded-2xl px-4 py-3 max-w-md">
+          <div className="monolith-glass rounded-2xl px-4 py-3 max-w-sm">
             <div className="font-mono text-[10px] font-bold tracking-[0.22em] theme-primary">
               SPATIAL &amp; FULL-STACK ARCHITECT
             </div>
-            <p className="font-mono text-[11px] theme-ink-soft mt-1 leading-relaxed">
-              WebGL Shader Craft · Real-Time Geospatial Telemetry · Interactive Systems Architecture from Banyuwangi, Indonesia.
+            <p className="font-mono text-[10.5px] theme-ink-soft mt-1 leading-relaxed">
+              Sweep cursor over the titanium monolith to unveil CNC Banyuwangi topography · Click crystal core to pulse.
             </p>
           </div>
 
           <MagneticWrapper strength={0.32} className="pointer-events-auto self-start sm:self-end">
             <button
               type="button"
-              data-cursor="WARP"
+              data-cursor="FLY TO"
               onClick={() => {
                 soundEngine.playClick(true);
                 spatialState.triggerPostPulse(0.85);
@@ -234,7 +235,7 @@ export default function HudOverlay() {
               onMouseEnter={() => soundEngine.playHoverChime(1.08)}
               className="inline-flex items-center gap-2.5 rounded-full monolith-glass-gold px-4 py-2.5 font-mono text-[10px] font-bold tracking-[0.2em] theme-ink hover:border-[var(--theme-primary)] transition-colors cursor-pointer"
             >
-              <span>SCROLL TO DISSECT</span>
+              <span>ENTER DISSECTION</span>
               <ArrowDown className="w-3.5 h-3.5 theme-primary float-cue" />
             </button>
           </MagneticWrapper>
@@ -251,44 +252,44 @@ export default function HudOverlay() {
         style={{ opacity: 0, visibility: 'hidden' }}
         className="spatial-layer absolute inset-0 flex flex-col justify-end md:justify-center items-center px-3.5 sm:px-10 lg:px-14 pt-16 pb-16 sm:pb-10"
       >
-        {/* DESKTOP SPLIT PANELS (>= 768px) */}
-        <div className="hidden md:grid w-full max-w-[1380px] grid-cols-12 gap-6 lg:gap-8 items-center">
+        {/* DESKTOP EDITORIAL SPLIT PANELS (>= 768px) — Generous center void for the exploding Monolith */}
+        <div className="hidden md:grid w-full max-w-[1460px] grid-cols-12 gap-6 items-center">
           {/* Left Floating Glassmorphic Operator Identity + Live GitHub Telemetry */}
           <div
             ref={c2CardARef}
-            className="spatial-layer col-span-5 monolith-glass-gold rounded-2xl p-5 pointer-events-auto"
+            className="spatial-layer col-span-4 monolith-glass-gold rounded-2xl p-4 lg:p-5 pointer-events-auto"
           >
             <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-[var(--theme-glass-border)]">
-              <span className="font-mono text-[10px] font-bold tracking-[0.2em] theme-primary">
+              <span className="font-mono text-[9.5px] font-bold tracking-[0.2em] theme-primary">
                 02 // OPERATOR TELEMETRY
               </span>
-              <span className="font-mono text-[10px] theme-secondary tabular-nums">16.07.2009</span>
+              <span className="font-mono text-[9.5px] theme-secondary tabular-nums">16.07.2009</span>
             </div>
 
-            <h2 className="font-display text-xl lg:text-2xl font-bold tracking-tight theme-ink mt-2.5">
+            <h2 className="font-display text-lg lg:text-xl font-bold tracking-tight theme-ink mt-2.5">
               Achmad Taufiqur Rachman
-              <span className="block font-mono text-xs theme-secondary font-semibold mt-0.5">
+              <span className="block font-mono text-[11px] theme-secondary font-semibold mt-0.5">
                 TAUFIQ // OPEK
               </span>
             </h2>
 
-            <div className="mt-2.5 space-y-2 font-mono text-[11px] theme-ink-soft">
+            <div className="mt-2.5 space-y-2 font-mono text-[10.5px] theme-ink-soft">
               <div className="flex items-start gap-2">
                 <MapPin className="w-3.5 h-3.5 theme-primary shrink-0 mt-0.5" />
                 <span>
-                  Born July 16, 2009 · Banyuwangi, East Java{' '}
+                  Banyuwangi, East Java{' '}
                   <span className="theme-secondary">(-8.2162°, 114.3725°)</span>
                 </span>
               </div>
               <div className="rounded-xl theme-chip p-2.5 space-y-1">
-                <div className="text-[10px] font-bold tracking-[0.16em] theme-secondary">
+                <div className="text-[9.5px] font-bold tracking-[0.16em] theme-secondary">
                   SMAN 1 GIRI BANYUWANGI
                 </div>
-                <p className="text-[11px] leading-relaxed">
+                <p className="text-[10.5px] leading-relaxed">
                   Class <strong className="theme-ink">XI-2 Saintek (Arcanova)</strong> ·{' '}
                   <span className="theme-primary font-semibold">Rank #1 Grade 10</span> (Sem 1 &amp; 2) · Class Secretary 1
                 </p>
-                <p className="text-[10px] theme-ink-dim">
+                <p className="text-[9.5px] theme-ink-dim">
                   Guest Star Coordinator — <strong className="theme-ink">AVELORA GPGNSS XLI &amp; Dies Natalis ke-53</strong>
                 </p>
               </div>
@@ -320,37 +321,37 @@ export default function HudOverlay() {
             </div>
           </div>
 
-          <div className="col-span-2" />
+          <div className="col-span-4" />
 
           {/* Right Floating Glassmorphic Honors & Research Panel */}
           <div
             ref={c2CardBRef}
-            className="spatial-layer col-span-5 monolith-glass rounded-2xl p-5 pointer-events-auto"
+            className="spatial-layer col-span-4 monolith-glass rounded-2xl p-4 lg:p-5 pointer-events-auto"
           >
             <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-[var(--theme-glass-border)]">
-              <span className="inline-flex items-center gap-1.5 font-mono text-[10px] font-bold tracking-[0.2em] theme-secondary">
+              <span className="inline-flex items-center gap-1.5 font-mono text-[9.5px] font-bold tracking-[0.2em] theme-secondary">
                 <Award className="w-3.5 h-3.5 theme-primary" />
-                HONORS &amp; RESEARCH MATRIX
+                HONORS &amp; RESEARCH
               </span>
-              <span className="font-mono text-[9px] theme-ink-dim">12 CAD + 4 SAT</span>
+              <span className="font-mono text-[9px] theme-ink-dim">VERIFIED</span>
             </div>
 
-            <div className="mt-3 space-y-2.5 font-mono">
+            <div className="mt-2.5 space-y-2 font-mono">
               {[
                 {
                   badge: 'OPSI 2026',
-                  title: 'Lead Researcher — OPSI & SMA Jatim Awards 2026',
-                  sub: 'Kawah Ijen Inclusive Geotourism Architecture',
+                  title: 'OPSI & SMA Jatim Awards 2026 — Lead Researcher',
+                  sub: '“Intervensi Digital Inklusif pada Ekosistem Geowisata Kawah Ijen”',
                 },
                 {
-                  badge: 'IMPACT 2026',
-                  title: 'IMPACT 2026 Researcher · IEFC 2026 Systems Architect',
-                  sub: 'Geopark telemetry & full-stack resilient routing systems',
+                  badge: 'IEFC 2026',
+                  title: 'IMPACT 2026 Field Researcher · IEFC 2026 Architect',
+                  sub: 'Smart-Node DVRP telemetry & dispatch (waste.ijencare.my.id)',
                 },
                 {
                   badge: '90/100 · #6',
                   title: 'National English Olympiad 2025 Winner',
-                  sub: '6th Place National Distinction (Score 90/100)',
+                  sub: '6th Place Winner (90/100) & National Finalist (87/100)',
                 },
               ].map((item) => (
                 <div
@@ -358,12 +359,12 @@ export default function HudOverlay() {
                   className="rounded-xl theme-chip hover:border-[var(--theme-primary)] p-2.5 transition-colors"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-[11px] font-bold theme-ink">{item.title}</span>
-                    <span className="shrink-0 rounded bg-[var(--theme-primary)]/18 border border-[var(--theme-primary)]/40 px-1.5 py-0.5 text-[9px] font-bold theme-primary">
+                    <span className="text-[10.5px] font-bold theme-ink leading-snug">{item.title}</span>
+                    <span className="shrink-0 rounded bg-[var(--theme-primary)]/18 border border-[var(--theme-primary)]/40 px-1.5 py-0.5 text-[8.5px] font-bold theme-primary">
                       {item.badge}
                     </span>
                   </div>
-                  <p className="text-[10px] theme-ink-dim mt-0.5">{item.sub}</p>
+                  <p className="text-[9.5px] theme-ink-dim mt-0.5 leading-snug">{item.sub}</p>
                 </div>
               ))}
             </div>
@@ -421,17 +422,17 @@ export default function HudOverlay() {
 
           {mobileC2Tab === 'honors' && (
             <div className="font-mono text-[10px] space-y-1.5">
-              <div className="flex items-center justify-between">
-                <span className="font-bold theme-ink">OPSI &amp; SMA Jatim 2026</span>
-                <span className="theme-primary font-bold">LEAD RESEARCHER</span>
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-bold theme-ink truncate">OPSI &amp; SMA Jatim 2026</span>
+                <span className="theme-primary font-bold shrink-0">LEAD RESEARCHER</span>
               </div>
-              <div className="flex items-center justify-between">
-                <span className="font-bold theme-ink">IMPACT &amp; IEFC 2026</span>
-                <span className="theme-secondary font-bold">SYS ARCHITECT</span>
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-bold theme-ink truncate">IMPACT &amp; IEFC 2026</span>
+                <span className="theme-secondary font-bold shrink-0">SYS ARCHITECT</span>
               </div>
-              <div className="flex items-center justify-between">
-                <span className="font-bold theme-ink">Nat. English Olympiad 2025</span>
-                <span className="theme-primary font-bold">90/100 (#6)</span>
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-bold theme-ink truncate">Nat. English Olympiad 2025</span>
+                <span className="theme-primary font-bold shrink-0">90 (#6) · 87 FIN</span>
               </div>
             </div>
           )}
@@ -522,20 +523,20 @@ export default function HudOverlay() {
             </a>
           </div>
 
-          {/* Quick Camera Fly-To Presets (CALDERA / CRATER DIVE / DVRP ROUTE) */}
-          <div className="pointer-events-auto flex items-center gap-1.5">
+          {/* Quick Fixed-Point Scenic Camera Presets (CALDERA RIDGE / CRATER DIVE / BLUE FIRE / DVRP ROUTE) */}
+          <div className="pointer-events-auto flex flex-wrap items-center gap-1.5">
             {IJEN_PRESET_BUTTONS.map((btn) => {
               const active = ijenPreset === btn.id;
               return (
                 <button
                   key={btn.id}
                   type="button"
-                  data-cursor="WARP"
+                  data-cursor="FLY TO"
                   onClick={() => {
                     soundEngine.playClick(true);
                     spatialState.setIjenPreset(btn.id);
                   }}
-                  className={`rounded-full px-3 py-1.5 inline-flex items-center gap-1 font-mono text-[9.5px] font-bold tracking-wider transition-all cursor-pointer ${
+                  className={`rounded-full px-2.5 sm:px-3 py-1.5 inline-flex items-center gap-1 font-mono text-[9px] sm:text-[9.5px] font-bold tracking-wider transition-all cursor-pointer ${
                     active ? 'text-[#070709]' : 'monolith-glass theme-ink-soft hover:theme-primary'
                   }`}
                   style={{
@@ -563,13 +564,13 @@ export default function HudOverlay() {
           <div className="max-w-lg">
             <div className="inline-flex items-center gap-2 rounded-full monolith-glass px-3 py-1 font-mono text-[10px] font-bold tracking-[0.2em] theme-secondary">
               <Layers className="w-3.5 h-3.5 theme-primary" />
-              04 // ARCHITECTURAL ARTIFACTS GALLERY
+              04 // {ARTIFACT_PROJECTS[galleryIndex]?.alcoveMoodLabel || 'PROJECT ALCOVES'}
             </div>
             <h2 className="font-display text-2xl sm:text-4xl font-bold theme-ink mt-2">
-              Holographic Project Portals
+              Curated 3D Project Alcoves
             </h2>
-            <p className="font-mono text-[11px] theme-ink-soft mt-1">
-              Drag horizontally to spin the 3D helix, hover a portal to bring it forward, or click to inspect its architecture.
+            <p className="font-mono text-[10.5px] theme-ink-soft mt-1">
+              Drag horizontally or hover any alcove below to bring it center-stage — click to enter its architectural dossier.
             </p>
           </div>
 

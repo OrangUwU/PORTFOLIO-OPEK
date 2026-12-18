@@ -31,15 +31,19 @@ const IJEN_CAMERA_PRESETS: Record<
   { pos: [number, number, number]; look: [number, number, number] }
 > = {
   caldera: {
-    pos: [-4.6, -10.1, -11.4],
+    pos: [-4.6, -10.0, -11.2],
     look: [0.0, -13.4, -18.0],
   },
   crater: {
-    pos: [2.6, -11.4, -15.3],
-    look: [0.4, -13.5, -18.2],
+    pos: [2.5, -11.5, -15.4],
+    look: [0.1, -13.7, -18.1],
+  },
+  bluefire: {
+    pos: [3.6, -11.7, -17.2],
+    look: [1.05, -12.9, -18.6],
   },
   dvrp: {
-    pos: [-6.1, -10.4, -12.6],
+    pos: [-6.1, -10.3, -12.5],
     look: [-2.1, -13.1, -16.8],
   },
 };
@@ -301,12 +305,18 @@ export default function CameraRig({ perf }: CameraRigProps) {
     const p = THREE.MathUtils.clamp(spatialState.scrollProgress, 0, 1);
     const theme = THEMES[spatialState.theme];
 
-    // 1. Live 3-Theme smooth background, fog & studio lighting interpolation
+    // 1. Live 3-Theme smooth background, exponential atmospheric fog & studio lighting interpolation
     scratch.bgCol.set(theme.bg);
     if (scene.background instanceof THREE.Color) {
       scene.background.lerp(scratch.bgCol, dt * 5.0);
     }
-    if (scene.fog instanceof THREE.Fog) {
+    if (scene.fog instanceof THREE.FogExp2) {
+      scene.fog.color.lerp(scratch.bgCol, dt * 5.0);
+      // Explore Primland layered mist density rises gracefully inside Chamber 03 Mt. Ijen flythrough
+      const inIjen = p > 0.42 && p < 0.68 ? 1 : 0;
+      const targetDensity = inIjen ? 0.042 : 0.022;
+      scene.fog.density = THREE.MathUtils.lerp(scene.fog.density, targetDensity, dt * 3.2);
+    } else if (scene.fog instanceof THREE.Fog) {
       scene.fog.color.lerp(scratch.bgCol, dt * 5.0);
     }
     if (ambientLightRef.current) {

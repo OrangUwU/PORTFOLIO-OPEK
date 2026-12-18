@@ -18,9 +18,9 @@ const jetbrainsMono = JetBrains_Mono({
 
 export const metadata: Metadata = {
   metadataBase: new URL('https://portfolioopek.vercel.app'),
-  title: 'OPEK // SPATIAL MONOLITH v3.0 — Achmad Taufiqur Rachman',
+  title: 'OPEK // SPATIAL MONOLITH v4.0 — Achmad Taufiqur Rachman',
   description:
-    'Continuous full-viewport 3D spatial web experience by Achmad Taufiqur Rachman (Taufiq // Opek). Featuring free-orbit 3D inspection, projected SVG leader lines, 3 live shader palettes, real-time Mt. Ijen 3D GIS caldera, live GitHub & Banyuwangi atmospheric telemetry, and procedural Web Audio acoustics.',
+    'Director’s Cut continuous 3D spatial web experience by Achmad Taufiqur Rachman (Taufiq // Opek). Featuring Hubtown-style GLSL mouse-reveal CNC titanium monolith, Cartier-inspired lit 3D project alcoves, Primland atmospheric Mt. Ijen flythrough, free-orbit 3D inspect mode, and live telemetry.',
   keywords: [
     'OPEK Spatial Monolith',
     'Achmad Taufiqur Rachman',
@@ -47,13 +47,13 @@ export const metadata: Metadata = {
     locale: 'en_US',
     url: 'https://portfolioopek.vercel.app',
     siteName: 'OPEK // SPATIAL MONOLITH',
-    title: 'OPEK // SPATIAL MONOLITH v3.0 — 3D Spatial Architecture & Portfolio',
+    title: 'OPEK // SPATIAL MONOLITH v4.0 — Director’s Cut 3D Spatial Architecture',
     description:
-      'Continuous 5-chamber WebGL camera flight through an Obsidian & Solar Gold spatial monolith, optical dissection telemetry, Mt. Ijen 3D GLSL caldera, and interactive architectural artifacts.',
+      'Continuous 5-chamber WebGL flight through a mouse-reveal CNC titanium monolith, optical dissection, atmospheric Mt. Ijen 3D caldera, and curated 3D project alcoves.',
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'OPEK // SPATIAL MONOLITH v3.0',
+    title: 'OPEK // SPATIAL MONOLITH v4.0 — Director’s Cut',
     description:
       'Obsidian & Solar Gold full-viewport 3D spatial portfolio by Achmad Taufiqur Rachman (@okayopek / @OrangUwU).',
     creator: '@okayopek',

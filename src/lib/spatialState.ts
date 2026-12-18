@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 
 export type ThemeId = 'obsidian' | 'bluefire' | 'arctic';
-export type IjenPresetId = 'caldera' | 'crater' | 'dvrp';
+export type IjenPresetId = 'caldera' | 'crater' | 'bluefire' | 'dvrp';
 
 export interface ThemePalette {
   id: ThemeId;
@@ -40,8 +40,8 @@ export const THEMES: Record<ThemeId, ThemePalette> = {
     lightA: '#FF4D00',
     lightB: '#D4AF37',
     ambientIntensity: 0.28,
-    bloomThreshold: 0.85,
-    bloomBase: 0.45,
+    bloomThreshold: 0.88,
+    bloomBase: 0.42,
   },
   bluefire: {
     id: 'bluefire',
@@ -58,8 +58,8 @@ export const THEMES: Record<ThemeId, ThemePalette> = {
     lightA: '#00DFC8',
     lightB: '#4DA6FF',
     ambientIntensity: 0.34,
-    bloomThreshold: 0.82,
-    bloomBase: 0.5,
+    bloomThreshold: 0.84,
+    bloomBase: 0.48,
   },
   arctic: {
     id: 'arctic',
@@ -75,9 +75,9 @@ export const THEMES: Record<ThemeId, ThemePalette> = {
     lightTop: '#FFFFFF',
     lightA: '#FF4D00',
     lightB: '#6E7480',
-    ambientIntensity: 0.92,
-    bloomThreshold: 1.05,
-    bloomBase: 0.26,
+    ambientIntensity: 0.94,
+    bloomThreshold: 1.06,
+    bloomBase: 0.24,
   },
 };
 
@@ -95,8 +95,8 @@ export const CHAMBERS: ChamberMeta[] = [
   {
     index: 0,
     code: '01 // GENESIS',
-    label: 'MONOLITH GENESIS',
-    subtitle: 'REFRACTIVE GYROSCOPIC CORE',
+    label: 'MACHINED MONOLITH',
+    subtitle: 'CNC MOUSE-REVEAL & OPTICAL CORE',
     range: [0.0, 0.2],
     scrollTarget: 0.0,
     focalTarget: [0, 0, 0],
@@ -105,7 +105,7 @@ export const CHAMBERS: ChamberMeta[] = [
     index: 1,
     code: '02 // DISSECTION',
     label: 'OPTICAL DISSECTION',
-    subtitle: 'OPERATOR TELEMETRY & HONORS',
+    subtitle: 'OPERATOR CREDENTIALS & LIVE GITHUB',
     range: [0.2, 0.42],
     scrollTarget: 0.31,
     focalTarget: [0, 0, 0],
@@ -113,17 +113,17 @@ export const CHAMBERS: ChamberMeta[] = [
   {
     index: 2,
     code: '03 // CALDERA',
-    label: 'MT. IJEN 3D TWIN',
-    subtitle: '2,386M ASL // GEOSPATIAL DVRP',
+    label: 'MT. IJEN FLYTHROUGH',
+    subtitle: '2,386M ASL // ATMOSPHERIC GIS TWIN',
     range: [0.42, 0.68],
     scrollTarget: 0.56,
     focalTarget: [0, -13.4, -18.0],
   },
   {
     index: 3,
-    code: '04 // ARTIFACTS',
-    label: 'ARCHITECTURAL GALLERY',
-    subtitle: 'HOLOGRAPHIC PROJECT PORTALS',
+    code: '04 // ALCOVES',
+    label: 'PROJECT ALCOVES',
+    subtitle: 'CURATED 3D SPATIAL EXHIBITION',
     range: [0.68, 0.88],
     scrollTarget: 0.78,
     focalTarget: [0, -28.0, -34.0],
@@ -152,6 +152,7 @@ export interface ArtifactProject {
   category: string;
   year: string;
   accent: string;
+  alcoveMoodLabel: string;
   tagline: string;
   description: string;
   highlights: string[];
@@ -171,7 +172,8 @@ export const ARTIFACT_PROJECTS: ArtifactProject[] = [
     shortTitle: 'IJEN-CARE',
     category: 'GEOTOURISM & MOBILITY ARCHITECTURE',
     year: '2026',
-    accent: '#FF4D00',
+    accent: '#00DFC8',
+    alcoveMoodLabel: 'ALCOVE 01 // CRATER TEAL',
     tagline: 'Inclusive Geotourism & Real-Time Ride-Hailing Ecosystem for the Kawah Ijen Corridor',
     description:
       'An end-to-end inclusive geotourism and localized mobility platform connecting visitors, certified mountain guides, and Banyuwangi transport fleets. Architected for low-signal highland terrain with real-time Mapbox GL spatial tracking, live WebSocket dispatch, Midtrans payment clearing, and resilient local SQLite persistence.',
@@ -187,10 +189,10 @@ export const ARTIFACT_PROJECTS: ArtifactProject[] = [
       { label: 'RESILIENCE', value: 'OFFLINE SQLITE' },
     ],
     architectureNodes: [
-      { label: 'EXPO MOBILE', sub: 'GUIDE + RIDER' },
-      { label: 'SOCKET.IO WS', sub: 'LIVE DISPATCH' },
-      { label: 'MAPBOX GL', sub: 'IJEN ROUTING' },
-      { label: 'SQLITE / MIDTRANS', sub: 'SYNC + PAY' },
+      { label: 'REACT NATIVE', sub: 'EXPO MOBILE' },
+      { label: 'SOCKET.IO', sub: 'LIVE DISPATCH' },
+      { label: 'MAPBOX GL', sub: 'IJEN CORRIDOR' },
+      { label: 'SQLITE / PAY', sub: 'MIDTRANS SYNC' },
     ],
     liveUrl: 'https://github.com/OrangUwU',
     liveLabel: 'VIEW REPOSITORY @ORANGUWU',
@@ -203,10 +205,11 @@ export const ARTIFACT_PROJECTS: ArtifactProject[] = [
     shortTitle: 'SMART-NODE',
     category: 'IOT ULTRASONIC TELEMETRY & DVRP',
     year: '2026',
-    accent: '#D4AF37',
+    accent: '#FF4D00',
+    alcoveMoodLabel: 'ALCOVE 02 // SAFETY ORANGE',
     tagline: 'Autonomous Geopark Waste Telemetry, DVRP Optimization & WhatsApp Cloud Dispatch',
     description:
-      'A smart environmental logistics engine built for the Kawah Ijen conservation zone. Ultrasonic IoT sensor bins broadcast live fill-level telemetry into a Dynamic Vehicle Routing Problem (DVRP) optimizer that computes optimal ridge pickup routes and dispatches crew alerts automatically over the WhatsApp Cloud API.',
+      'A smart environmental logistics engine architected for IEFC 2026 and the Kawah Ijen conservation corridor. Ultrasonic IoT sensor bins broadcast live fill-level telemetry into a Dynamic Vehicle Routing Problem (DVRP) optimizer that computes energy-minimal ridge pickup routes and dispatches crew alerts automatically over the WhatsApp Cloud API.',
     highlights: [
       'Ultrasonic IoT node telemetry monitoring fill thresholds across trail sectors',
       'Dynamic Vehicle Routing Problem (DVRP) path solver minimizing climb energy',
@@ -219,10 +222,10 @@ export const ARTIFACT_PROJECTS: ArtifactProject[] = [
       { label: 'ALERTS', value: 'WA CLOUD API' },
     ],
     architectureNodes: [
-      { label: 'ULTRASONIC BIN', sub: 'IOT SENSOR' },
+      { label: 'ULTRASONIC', sub: 'IOT SENSOR' },
       { label: 'MQTT / API', sub: 'TELEMETRY' },
       { label: 'DVRP SOLVER', sub: 'RIDGE ROUTE' },
-      { label: 'WA CLOUD API', sub: 'CREW ALERT' },
+      { label: 'WA CLOUD API', sub: 'CREW DISPATCH' },
     ],
     liveUrl: 'https://waste.ijencare.my.id',
     liveLabel: 'OPEN WASTE.IJENCARE.MY.ID',
@@ -235,14 +238,15 @@ export const ARTIFACT_PROJECTS: ArtifactProject[] = [
     shortTitle: 'PORTFOLIO',
     category: 'SPATIAL 3D EDITORIAL & WEBGL',
     year: '2026',
-    accent: '#E8E6E1',
-    tagline: 'High-Craft 3D Interactive Portfolio Blending GLSL Shaders & Kinetic Typography',
+    accent: '#D4AF37',
+    alcoveMoodLabel: 'ALCOVE 03 // CHAMPAGNE GOLD',
+    tagline: 'Director’s Cut 3D Spatial Architecture Blending Mouse-Reveal Shaders & Editorial Motion',
     description:
-      'Flagship spatial web showcase engineered for sustained 60–120 FPS performance across desktop and mobile viewports. Synthesizes procedural GLSL materials, post-processing optics, Lenis-synchronized camera splines, and procedural Web Audio soundscapes into an editorial luxury experience.',
+      'Flagship spatial web showcase engineered for sustained 60–120 FPS performance across desktop and mobile viewports. Synthesizes Hubtown-inspired mouse-reveal CNC titanium shaders, Cartier-style lit 3D alcoves, Primland atmospheric elevation fog, and pure Web Audio acoustics into a calm, luxury experience.',
     highlights: [
-      'Custom procedural GLSL shaders with adaptive DPR & GPU tier scaling',
-      'Zero-re-render ref-driven scroll choreography with Lenis & GSAP',
-      'Full mobile responsiveness with touch-coupled spatial physics',
+      'Custom Hubtown-style mouse-reveal CNC surface & plasma singularity GLSL shaders',
+      'Zero-re-render ref-driven spline flight with Free-Orbit 3D Inspect Mode',
+      'Live GitHub & Open-Meteo telemetry paired with 3 live shader palettes',
     ],
     stack: ['Next.js', 'React Three Fiber', 'Three.js', 'GLSL', 'GSAP', 'Lenis'],
     metrics: [
@@ -251,7 +255,7 @@ export const ARTIFACT_PROJECTS: ArtifactProject[] = [
       { label: 'EDGE HOST', value: 'VERCEL' },
     ],
     architectureNodes: [
-      { label: 'LENIS + GSAP', sub: 'SCRUB SPLINE' },
+      { label: 'LENIS + GSAP', sub: 'SPLINE SCRUB' },
       { label: 'R3F / GLSL', sub: '5 CHAMBERS' },
       { label: 'POSTFX GPU', sub: 'BLOOM + CA' },
       { label: 'WEB AUDIO', sub: 'SYNTH DSP' },
@@ -267,29 +271,30 @@ export const ARTIFACT_PROJECTS: ArtifactProject[] = [
     shortTitle: 'RESEARCH',
     category: 'OPSI 2026 · IMPACT 2026 · IEFC 2026',
     year: '2026',
-    accent: '#00DFC8',
-    tagline: 'Applied Scientific Research & Systems Architecture for Sustainable Geopark Operations',
+    accent: '#94A3B8',
+    alcoveMoodLabel: 'ALCOVE 04 // ATMOSPHERIC SLATE',
+    tagline: 'Intervensi Digital Inklusif pada Ekosistem Geowisata Kawah Ijen',
     description:
-      'Multi-disciplinary research portfolio led at SMAN 1 Giri Banyuwangi (XI-2 Saintek Arcanova), uniting spatial environmental analysis of the Kawah Ijen caldera with inclusive geotourism engineering, smart waste telemetry, and national-level academic innovation.',
+      'Lead scientific research conducted at SMAN 1 Giri Banyuwangi (XI-2 Saintek Arcanova) for OPSI & SMA Jatim Awards 2026, alongside IMPACT 2026 field research and IEFC 2026 systems architecture. Unites inclusive geotourism software engineering, smart IoT waste routing, and geopark telemetry for sustainable volcanic corridor operations.',
     highlights: [
-      'Lead Researcher — OPSI & SMA Jatim Awards 2026 (Kawah Ijen Inclusive Geotourism)',
-      'IMPACT 2026 Environmental & Spatial Researcher · IEFC 2026 Systems Architect',
-      'National English Olympiad 2025 Winner (90/100, 6th Place) · Rank #1 Grade 10',
+      'Lead Researcher — "Intervensi Digital Inklusif pada Ekosistem Geowisata Kawah Ijen" (OPSI & SMA Jatim Awards 2026)',
+      'IMPACT 2026 Field Researcher · IEFC 2026 Systems Architect (waste.ijencare.my.id)',
+      'National English Olympiad 2025 Winner (90/100, 6th Place) & Finalist (87/100) · Rank #1 Grade 10',
     ],
-    stack: ['Spatial Analysis', 'Systems Architecture', 'Field Telemetry', 'Geopark GIS', 'Research'],
+    stack: ['Field Research', 'Spatial GIS', 'Systems Architecture', 'Geopark Telemetry', 'OPSI 2026'],
     metrics: [
       { label: 'OPSI 2026', value: 'LEAD RESEARCHER' },
       { label: 'IEFC 2026', value: 'SYS ARCHITECT' },
       { label: 'ENG OLYMPIAD', value: '90/100 (#6)' },
     ],
     architectureNodes: [
-      { label: 'FIELD DATA', sub: 'KAWAH IJEN' },
-      { label: 'SPATIAL GIS', sub: 'DEM MODELING' },
-      { label: 'SYSTEM ARCH', sub: 'OPSI / IEFC' },
-      { label: 'GEOPARK IMPACT', sub: 'SUSTAINABLE' },
+      { label: 'FIELD STUDY', sub: 'KAWAH IJEN' },
+      { label: 'SPATIAL GIS', sub: 'DEM ANALYSIS' },
+      { label: 'DIGITAL ARCH', sub: 'OPSI / IEFC' },
+      { label: 'ECOSYSTEM', sub: 'INCLUSIVE' },
     ],
     liveUrl: 'https://github.com/OrangUwU',
-    liveLabel: 'VIEW GITHUB @ORANGUWU',
+    liveLabel: 'VIEW RESEARCH @ORANGUWU',
     repoUrl: 'https://github.com/OrangUwU',
   },
 ];
@@ -364,6 +369,10 @@ export const spatialState = {
   // Kinetic post-processing impulse (0..1, decays smoothly in PostFX useFrame)
   postPulse: 0,
 
+  // Physical core click shockwave wave timestamp & origin (drives radial particle wave in CursorRibbonTrail)
+  coreShockwaveAt: -100,
+  coreShockwaveOrigin: new THREE.Vector3(0, 0, 0),
+
   // Pointer / touch tracking in NDC (-1..1) and world space
   pointerNdcX: 0,
   pointerNdcY: 0,
@@ -372,19 +381,18 @@ export const spatialState = {
   pointerWorld: new THREE.Vector3(0, 0, 2),
   cursorLabel: null as string | null,
 
-  // Live 3D dynamic anchor coordinates written by MonolithChamber & read by CalloutProjector
+  // Live 3D dynamic anchor coordinates updated in R3F useFrame -> projected to 2D SVG leader lines
   dynamicAnchors: {
     'plasma-core': new THREE.Vector3(0, 0, 0),
     'vernier-ring': new THREE.Vector3(2.45, 0.35, 0),
     'sat-0': new THREE.Vector3(2.85, 0.5, 0),
     'sat-1': new THREE.Vector3(-2.85, -0.5, 0),
-    'ijen-paltuding': new THREE.Vector3(-4.2, -13.1, -14.2),
-    'ijen-bluefire': new THREE.Vector3(1.1, -12.6, -18.6),
-    'ijen-rim': new THREE.Vector3(-1.45, -11.6, -19.8),
-    'ijen-smartnode': new THREE.Vector3(-2.6, -12.8, -16.1),
+    'ijen-paltuding': new THREE.Vector3(-4.1, -13.1, -14.4),
+    'ijen-bluefire': new THREE.Vector3(1.05, -12.6, -18.6),
+    'ijen-rim': new THREE.Vector3(-1.45, -11.6, -19.75),
+    'ijen-smartnode': new THREE.Vector3(-2.65, -12.8, -16.1),
   } as Record<CalloutId, THREE.Vector3>,
 
-  // 2D projected screen coordinates updated directly in CameraRig useFrame (zero allocations)
   projectedCallouts: {
     'plasma-core': { x: 0, y: 0, visible: false },
     'vernier-ring': { x: 0, y: 0, visible: false },
@@ -396,7 +404,7 @@ export const spatialState = {
     'ijen-smartnode': { x: 0, y: 0, visible: false },
   } as Record<CalloutId, ProjectedPoint>,
 
-  // Chamber 04 Artifacts Gallery manual rotation state
+  // Chamber 04 Project Alcoves rotation state
   galleryIndex: 0,
   galleryManualActive: false,
   galleryDragAngle: 0,
@@ -416,7 +424,6 @@ export const spatialState = {
   hoveredProjectId: null as string | null,
   selectedProjectId: null as string | null,
 
-  // Smooth jump handler registered by SpatialExperience (Lenis.scrollTo)
   scrollToProgress: null as ((progress: number) => void) | null,
 
   subscribe(event: DiscreteEvent, fn: Listener): () => void {
@@ -446,11 +453,20 @@ export const spatialState = {
     this.postPulse = Math.max(this.postPulse, Math.min(1.25, strength));
   },
 
+  triggerCoreShockwave(origin?: THREE.Vector3): void {
+    this.coreShockwaveAt = performance.now() * 0.001;
+    if (origin) {
+      this.coreShockwaveOrigin.copy(origin);
+    } else {
+      this.coreShockwaveOrigin.set(0, 0, 0);
+    }
+    this.triggerPostPulse(1.0);
+  },
+
   setActiveChamber(idx: number): void {
     if (this.activeChamber === idx) return;
     this.activeChamber = idx;
-    this.triggerPostPulse(1.0);
-    // Reset manual gallery override cleanly when leaving Chamber 04
+    this.triggerPostPulse(0.92);
     if (idx !== 3) {
       this.galleryManualActive = false;
       this.galleryDragAngle = 0;
@@ -464,7 +480,7 @@ export const spatialState = {
     if (typeof document !== 'undefined') {
       document.documentElement.dataset.theme = next;
     }
-    this.triggerPostPulse(0.8);
+    this.triggerPostPulse(0.75);
     this.emit('theme');
   },
 
@@ -478,7 +494,7 @@ export const spatialState = {
   setInspectMode(enabled: boolean): void {
     if (this.inspectMode === enabled) return;
     this.inspectMode = enabled;
-    this.triggerPostPulse(0.65);
+    this.triggerPostPulse(0.6);
     this.emit('inspect');
   },
 
@@ -489,7 +505,7 @@ export const spatialState = {
 
   setIjenPreset(preset: IjenPresetId): void {
     this.ijenPreset = preset;
-    this.triggerPostPulse(0.55);
+    this.triggerPostPulse(0.5);
     this.emit('ijenPreset');
   },
 

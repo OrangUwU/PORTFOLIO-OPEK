@@ -17,7 +17,7 @@ const PORTAL_VERTEX = /* glsl */ `
     vUv = uv;
     vec3 p = position;
     float dist = length(uv - vec2(0.5));
-    float ripple = sin(dist * 20.0 - uTime * 8.5) * exp(-dist * 2.8) * uHover * 0.11;
+    float ripple = sin(dist * 18.0 - uTime * 7.5) * exp(-dist * 2.9) * uHover * 0.085;
     p.z += ripple;
 
     vNormal = normalize(normalMatrix * normal);
@@ -42,30 +42,30 @@ const PORTAL_FRAGMENT = /* glsl */ `
   void main() {
     vec2 uv = vUv;
     float dist = length(uv - vec2(0.5));
-    float wave = sin(dist * 24.0 - uTime * 9.0) * exp(-dist * 2.4) * uHover * 0.024;
+    float wave = sin(dist * 22.0 - uTime * 8.2) * exp(-dist * 2.6) * uHover * 0.02;
     vec2 dir = normalize(uv - vec2(0.5) + vec2(0.0001));
 
-    float r = texture2D(uMap, uv + dir * wave * 1.55).r;
-    float g = texture2D(uMap, uv + dir * wave * 0.65).g;
-    float b = texture2D(uMap, uv - dir * wave * 1.35).b;
+    float r = texture2D(uMap, uv + dir * wave * 1.45).r;
+    float g = texture2D(uMap, uv + dir * wave * 0.6).g;
+    float b = texture2D(uMap, uv - dir * wave * 1.25).b;
     vec3 texCol = vec3(r, g, b);
 
     vec3 N = normalize(vNormal);
     vec3 V = normalize(cameraPosition - vWorldPos);
-    float fresnel = pow(1.0 - max(dot(N, V), 0.0), 2.3);
+    float fresnel = pow(1.0 - max(dot(N, V), 0.0), 2.5);
 
-    float sweep = smoothstep(0.18, 0.0, abs((uv.x + uv.y * 0.6) - mod(uTime * 0.38, 2.2) + 0.3));
+    float sweep = smoothstep(0.16, 0.0, abs((uv.x + uv.y * 0.6) - mod(uTime * 0.32, 2.4) + 0.3));
     vec3 col = texCol;
-    col += uAccent * fresnel * (0.52 + uHover * 1.15);
-    col += vec3(0.96, 0.93, 0.86) * sweep * (0.09 + uHover * 0.28);
+    col += uAccent * fresnel * (0.42 + uHover * 0.95);
+    col += vec3(0.96, 0.94, 0.88) * sweep * (0.08 + uHover * 0.24);
 
     float gx = step(0.94, fract(uv.x * 12.0));
     float gy = step(0.94, fract(uv.y * 16.0));
     float grid = clamp(gx + gy, 0.0, 1.0);
-    col = mix(col, col * 0.45 + uAccent * grid * 1.25, uWireframe * 0.78);
+    col = mix(col, col * 0.45 + uAccent * grid * 1.2, uWireframe * 0.78);
 
     col *= uDim;
-    gl_FragColor = vec4(col, mix(0.62, 0.97, uDim));
+    gl_FragColor = vec4(col, mix(0.68, 0.98, uDim));
   }
 `;
 
@@ -85,64 +85,47 @@ const LASER_FRAME_FRAGMENT = /* glsl */ `
   varying vec2 vUv;
 
   void main() {
-    float edgeX = max(smoothstep(0.468, 0.485, abs(vUv.x - 0.5)), 0.0);
-    float edgeY = max(smoothstep(0.476, 0.490, abs(vUv.y - 0.5)), 0.0);
+    float edgeX = max(smoothstep(0.472, 0.488, abs(vUv.x - 0.5)), 0.0);
+    float edgeY = max(smoothstep(0.478, 0.492, abs(vUv.y - 0.5)), 0.0);
     float perimeter = clamp(edgeX + edgeY, 0.0, 1.0);
     if (perimeter < 0.05) discard;
 
     vec2 c = vUv - vec2(0.5);
     float ang = (atan(c.y, c.x) + 3.14159265) / 6.2831853;
-    float speed = 0.25 + uHover * 0.75;
-    float tracer1 = smoothstep(0.24, 0.0, fract(ang - uTime * speed));
-    float tracer2 = smoothstep(0.24, 0.0, fract(ang - uTime * speed + 0.5));
+    float speed = 0.22 + uHover * 0.65;
+    float tracer1 = smoothstep(0.22, 0.0, fract(ang - uTime * speed));
+    float tracer2 = smoothstep(0.22, 0.0, fract(ang - uTime * speed + 0.5));
     float laser = clamp(tracer1 + tracer2, 0.0, 1.0);
 
-    vec3 gold = vec3(0.831, 0.686, 0.216);
-    vec3 baseRim = mix(gold, uAccent, 0.55) * (0.45 + uHover * 0.6);
-    vec3 hotLaser = mix(uAccent, vec3(1.0, 0.92, 0.75), 0.35) * laser * (0.9 + uHover * 1.9);
+    vec3 baseRim = uAccent * (0.38 + uHover * 0.55);
+    vec3 hotLaser = mix(uAccent, vec3(1.0, 0.94, 0.85), 0.3) * laser * (0.85 + uHover * 1.65);
 
     vec3 col = (baseRim + hotLaser) * uDim;
-    float alpha = perimeter * (0.42 + laser * 0.58 + uHover * 0.35) * uDim;
+    float alpha = perimeter * (0.4 + laser * 0.55 + uHover * 0.35) * uDim;
     gl_FragColor = vec4(col, clamp(alpha, 0.0, 1.0));
   }
 `;
 
-const COORDINATE_STAMPS = [
-  '01 // -8.058°S · 114.242°E',
-  '02 // DVRP-NODE · IJENCARE',
-  '03 // WEBGL2 · 120FPS',
-  '04 // OPSI-26 · IMPACT-26',
-];
-
-function createCoordinateStampTexture(
-  stampText: string,
-  indexLabel: string,
-  accent: string
-): THREE.CanvasTexture {
+function createAlcoveHeaderTexture(project: ArtifactProject): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = 512;
-  canvas.height = 112;
+  canvas.height = 96;
   const ctx = canvas.getContext('2d');
   if (!ctx) return new THREE.CanvasTexture(canvas);
 
-  ctx.clearRect(0, 0, 512, 112);
-
-  ctx.strokeStyle = accent;
-  ctx.globalAlpha = 0.7;
+  ctx.clearRect(0, 0, 512, 96);
+  ctx.strokeStyle = project.accent;
+  ctx.globalAlpha = 0.65;
   ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.moveTo(14, 92);
-  ctx.lineTo(498, 92);
+  ctx.moveTo(16, 78);
+  ctx.lineTo(496, 78);
   ctx.stroke();
 
   ctx.globalAlpha = 1;
-  ctx.fillStyle = accent;
-  ctx.font = '700 58px monospace';
-  ctx.fillText(indexLabel, 14, 72);
-
-  ctx.fillStyle = '#E8E6E1';
-  ctx.font = '600 22px monospace';
-  ctx.fillText(stampText, 114, 64);
+  ctx.fillStyle = project.accent;
+  ctx.font = '700 22px monospace';
+  ctx.fillText(project.alcoveMoodLabel, 18, 52);
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -158,13 +141,14 @@ function createArtifactCardTexture(project: ArtifactProject): THREE.CanvasTextur
   if (!ctx) return new THREE.CanvasTexture(canvas);
 
   const bg = ctx.createLinearGradient(0, 0, 768, 1024);
-  bg.addColorStop(0, '#111117');
-  bg.addColorStop(0.55, '#0A0A0E');
-  bg.addColorStop(1, '#14110D');
+  bg.addColorStop(0, '#101015');
+  bg.addColorStop(0.55, '#09090D');
+  bg.addColorStop(1, '#12100E');
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, 768, 1024);
 
-  ctx.strokeStyle = 'rgba(232, 230, 225, 0.055)';
+  // Subtle architectural gallery blueprint grid
+  ctx.strokeStyle = 'rgba(232, 230, 225, 0.045)';
   ctx.lineWidth = 1.5;
   for (let x = 64; x < 768; x += 64) {
     ctx.beginPath();
@@ -179,22 +163,17 @@ function createArtifactCardTexture(project: ArtifactProject): THREE.CanvasTextur
     ctx.stroke();
   }
 
+  // Minimal geometric medallion watermark in alcove mood color
   ctx.save();
-  ctx.translate(384, 430);
+  ctx.translate(384, 435);
   ctx.strokeStyle = project.accent;
-  ctx.globalAlpha = 0.24;
-  ctx.lineWidth = 2.5;
+  ctx.globalAlpha = 0.22;
+  ctx.lineWidth = 2.2;
   ctx.beginPath();
-  ctx.arc(0, 0, 168, 0, Math.PI * 2);
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.moveTo(-190, 0);
-  ctx.lineTo(190, 0);
-  ctx.moveTo(0, -190);
-  ctx.lineTo(0, 190);
+  ctx.arc(0, 0, 160, 0, Math.PI * 2);
   ctx.stroke();
   ctx.rotate(Math.PI / 4);
-  ctx.strokeRect(-115, -115, 230, 230);
+  ctx.strokeRect(-110, -110, 220, 220);
   ctx.restore();
 
   ctx.fillStyle = project.accent;
@@ -202,20 +181,20 @@ function createArtifactCardTexture(project: ArtifactProject): THREE.CanvasTextur
 
   ctx.fillStyle = project.accent;
   ctx.font = '700 24px monospace';
-  ctx.fillText(project.code, 48, 106);
+  ctx.fillText(project.code, 48, 108);
 
   ctx.fillStyle = '#8F8D86';
   ctx.font = '600 20px monospace';
   ctx.textAlign = 'right';
-  ctx.fillText(`YEAR // ${project.year}`, 720, 106);
+  ctx.fillText(`YEAR // ${project.year}`, 720, 108);
   ctx.textAlign = 'left';
 
   ctx.fillStyle = 'rgba(232, 230, 225, 0.65)';
-  ctx.font = '600 19px monospace';
+  ctx.font = '600 18px monospace';
   ctx.fillText(project.category, 48, 152);
 
   ctx.fillStyle = '#E8E6E1';
-  ctx.font = '700 62px sans-serif';
+  ctx.font = '700 60px sans-serif';
   const words = project.title.split(' ');
   if (words.length > 1 && project.title.length > 14) {
     ctx.fillText(words[0], 48, 286);
@@ -225,7 +204,7 @@ function createArtifactCardTexture(project: ArtifactProject): THREE.CanvasTextur
   }
 
   const baseY = 670;
-  ctx.strokeStyle = 'rgba(212, 175, 55, 0.28)';
+  ctx.strokeStyle = 'rgba(232, 230, 225, 0.16)';
   ctx.lineWidth = 2;
   ctx.beginPath();
   ctx.moveTo(48, baseY - 28);
@@ -242,19 +221,19 @@ function createArtifactCardTexture(project: ArtifactProject): THREE.CanvasTextur
     ctx.fillText(m.value, mx, baseY + 46);
   });
 
-  ctx.fillStyle = '#D4AF37';
+  ctx.fillStyle = project.accent;
   ctx.font = '600 19px monospace';
   ctx.fillText(project.stack.slice(0, 4).join('  ·  '), 48, 822);
 
-  ctx.fillStyle = 'rgba(255, 77, 0, 0.16)';
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.04)';
   ctx.fillRect(48, 888, 672, 76);
   ctx.strokeStyle = project.accent;
   ctx.lineWidth = 2;
   ctx.strokeRect(48, 888, 672, 76);
 
   ctx.fillStyle = '#E8E6E1';
-  ctx.font = '700 23px monospace';
-  ctx.fillText('CLICK SLAB TO OPEN ARCHITECTURAL DOSSIER  →', 78, 935);
+  ctx.font = '700 22px monospace';
+  ctx.fillText('ENTER ALCOVE DOSSIER  →', 78, 934);
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -263,16 +242,21 @@ function createArtifactCardTexture(project: ArtifactProject): THREE.CanvasTextur
   return tex;
 }
 
-interface PortalSlabProps {
+interface SpatialAlcoveProps {
   project: ArtifactProject;
   index: number;
   total: number;
   didDragRef: React.MutableRefObject<boolean>;
 }
 
-function ArtifactPortalSlab({ project, index, total, didDragRef }: PortalSlabProps) {
-  const groupRef = useRef<THREE.Group>(null);
-  const bracketsRef = useRef<THREE.Group>(null);
+/**
+ * CARTIER-INSPIRED 3D EXHIBITION ALCOVE
+ * Sculpted architectural niche with recessed plinth, side pilasters, canopy lintel,
+ * dedicated overhead mood beam, and floating holographic monolith slab.
+ */
+function SpatialProjectAlcove({ project, index, total, didDragRef }: SpatialAlcoveProps) {
+  const alcoveRef = useRef<THREE.Group>(null);
+  const slabPivotRef = useRef<THREE.Group>(null);
   const hoveredRef = useRef(false);
   const hoverEnergy = useRef(0);
   const dimEnergy = useRef(1);
@@ -281,11 +265,11 @@ function ArtifactPortalSlab({ project, index, total, didDragRef }: PortalSlabPro
   const tiltY = useRef(0);
 
   const angle = (index / total) * Math.PI * 2;
-  const radius = 3.85;
+  const radius = 4.25;
   const normalDir = useMemo(() => new THREE.Vector3(Math.sin(angle), 0, Math.cos(angle)), [angle]);
   const basePos = useMemo(
-    () => new THREE.Vector3(normalDir.x * radius, (index - 1.5) * 0.36, normalDir.z * radius),
-    [normalDir, index]
+    () => new THREE.Vector3(normalDir.x * radius, 0, normalDir.z * radius),
+    [normalDir]
   );
 
   const {
@@ -293,16 +277,17 @@ function ArtifactPortalSlab({ project, index, total, didDragRef }: PortalSlabPro
     slabMat,
     laserFrameGeo,
     laserFrameMat,
-    stampGeo,
-    stampMat,
-    frameGeo,
-    frameMat,
-    bracketMat,
+    headerGeo,
+    headerMat,
+    nicheMat,
+    plinthTrimMat,
+    beamConeGeo,
+    beamConeMat,
     cardTex,
-    stampTex,
+    headerTex,
   } = useMemo(() => {
     const tex = createArtifactCardTexture(project);
-    const geo = new THREE.PlaneGeometry(2.35, 3.12, 24, 24);
+    const geo = new THREE.PlaneGeometry(2.3, 3.06, 24, 24);
     const mat = new THREE.ShaderMaterial({
       vertexShader: PORTAL_VERTEX,
       fragmentShader: PORTAL_FRAGMENT,
@@ -318,7 +303,7 @@ function ArtifactPortalSlab({ project, index, total, didDragRef }: PortalSlabPro
       },
     });
 
-    const lfGeo = new THREE.PlaneGeometry(2.54, 3.32);
+    const lfGeo = new THREE.PlaneGeometry(2.48, 3.24);
     const lfMat = new THREE.ShaderMaterial({
       vertexShader: LASER_FRAME_VERTEX,
       fragmentShader: LASER_FRAME_FRAGMENT,
@@ -335,33 +320,38 @@ function ArtifactPortalSlab({ project, index, total, didDragRef }: PortalSlabPro
       },
     });
 
-    const sTex = createCoordinateStampTexture(
-      COORDINATE_STAMPS[index] || '01 // OPEK',
-      `0${index + 1}`,
-      project.accent
-    );
-    const sGeo = new THREE.PlaneGeometry(2.1, 0.46);
-    const sMat = new THREE.MeshBasicMaterial({
-      map: sTex,
+    const hTex = createAlcoveHeaderTexture(project);
+    const hGeo = new THREE.PlaneGeometry(2.4, 0.44);
+    const hMat = new THREE.MeshBasicMaterial({
+      map: hTex,
       transparent: true,
       depthWrite: false,
-      blending: THREE.AdditiveBlending,
       side: THREE.DoubleSide,
       toneMapped: false,
     });
 
-    const fGeo = new THREE.BoxGeometry(2.44, 3.22, 0.08);
-    const fMat = new THREE.MeshStandardMaterial({
-      color: '#17171D',
-      metalness: 0.92,
-      roughness: 0.22,
+    const nMat = new THREE.MeshStandardMaterial({
+      color: '#111116',
+      metalness: 0.78,
+      roughness: 0.34,
     });
 
-    const bMat = new THREE.MeshBasicMaterial({
+    const trimMat = new THREE.MeshBasicMaterial({
       color: project.accent,
       transparent: true,
-      opacity: 0.85,
+      opacity: 0.78,
       toneMapped: false,
+    });
+
+    // Soft overhead architectural alcove light cone tinted to this project's mood color
+    const cone = new THREE.ConeGeometry(1.75, 3.9, 28, 1, true);
+    const coneMat = new THREE.MeshBasicMaterial({
+      color: project.accent,
+      transparent: true,
+      opacity: 0.085,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+      depthWrite: false,
     });
 
     return {
@@ -369,54 +359,66 @@ function ArtifactPortalSlab({ project, index, total, didDragRef }: PortalSlabPro
       slabMat: mat,
       laserFrameGeo: lfGeo,
       laserFrameMat: lfMat,
-      stampGeo: sGeo,
-      stampMat: sMat,
-      frameGeo: fGeo,
-      frameMat: fMat,
-      bracketMat: bMat,
+      headerGeo: hGeo,
+      headerMat: hMat,
+      nicheMat: nMat,
+      plinthTrimMat: trimMat,
+      beamConeGeo: cone,
+      beamConeMat: coneMat,
       cardTex: tex,
-      stampTex: sTex,
+      headerTex: hTex,
     };
-  }, [project, index]);
+  }, [project]);
 
   useEffect(() => {
     return () => {
       cardTex.dispose();
-      stampTex.dispose();
+      headerTex.dispose();
       slabGeo.dispose();
       slabMat.dispose();
       laserFrameGeo.dispose();
       laserFrameMat.dispose();
-      stampGeo.dispose();
-      stampMat.dispose();
-      frameGeo.dispose();
-      frameMat.dispose();
-      bracketMat.dispose();
+      headerGeo.dispose();
+      headerMat.dispose();
+      nicheMat.dispose();
+      plinthTrimMat.dispose();
+      beamConeGeo.dispose();
+      beamConeMat.dispose();
     };
   }, [
     cardTex,
-    stampTex,
+    headerTex,
     slabGeo,
     slabMat,
     laserFrameGeo,
     laserFrameMat,
-    stampGeo,
-    stampMat,
-    frameGeo,
-    frameMat,
-    bracketMat,
+    headerGeo,
+    headerMat,
+    nicheMat,
+    plinthTrimMat,
+    beamConeGeo,
+    beamConeMat,
   ]);
 
   useFrame((state, rawDelta) => {
     const dt = Math.min(rawDelta, 0.05);
     const t = state.clock.elapsedTime;
     const activeHovered = spatialState.hoveredProjectId;
+    const isFocused = spatialState.galleryIndex === index;
     const isSelfHovered = hoveredRef.current || activeHovered === project.id;
     const isOtherHovered = activeHovered !== null && activeHovered !== project.id;
 
-    hoverEnergy.current = THREE.MathUtils.lerp(hoverEnergy.current, isSelfHovered ? 1 : 0, dt * 8.5);
-    dimEnergy.current = THREE.MathUtils.lerp(dimEnergy.current, isOtherHovered ? 0.36 : 1.0, dt * 7.5);
-    pullOffset.current = THREE.MathUtils.lerp(pullOffset.current, isSelfHovered ? 0.62 : 0.0, dt * 7.5);
+    hoverEnergy.current = THREE.MathUtils.lerp(hoverEnergy.current, isSelfHovered ? 1 : 0, dt * 8);
+    dimEnergy.current = THREE.MathUtils.lerp(
+      dimEnergy.current,
+      isOtherHovered ? 0.34 : isFocused ? 1.0 : 0.74,
+      dt * 7
+    );
+    pullOffset.current = THREE.MathUtils.lerp(pullOffset.current, isSelfHovered ? 0.48 : 0.0, dt * 7);
+
+    const isLight = THEMES[spatialState.theme].isLight;
+    nicheMat.color.set(isLight ? '#D4D2C9' : '#111116');
+    nicheMat.wireframe = spatialState.wireframeMode;
 
     slabMat.uniforms.uTime.value = t;
     slabMat.uniforms.uHover.value = hoverEnergy.current;
@@ -431,31 +433,21 @@ function ArtifactPortalSlab({ project, index, total, didDragRef }: PortalSlabPro
     laserFrameMat.uniforms.uHover.value = hoverEnergy.current;
     laserFrameMat.uniforms.uDim.value = dimEnergy.current;
 
-    const isLight = THEMES[spatialState.theme].isLight;
-    stampMat.blending = isLight ? THREE.NormalBlending : THREE.AdditiveBlending;
-    stampMat.opacity = (0.72 + hoverEnergy.current * 0.28) * dimEnergy.current;
-    bracketMat.opacity = (0.65 + hoverEnergy.current * 0.35) * dimEnergy.current;
-    frameMat.wireframe = spatialState.wireframeMode;
+    headerMat.opacity = (0.72 + hoverEnergy.current * 0.28) * dimEnergy.current;
+    plinthTrimMat.opacity = (0.45 + (isFocused ? 0.45 : 0) + hoverEnergy.current * 0.25) * dimEnergy.current;
+    beamConeMat.opacity = (isLight ? 0.025 : 0.07 + hoverEnergy.current * 0.065) * dimEnergy.current;
 
-    if (groupRef.current) {
-      const floatY = Math.sin(t * 1.1 + index * 1.5) * 0.11;
-      groupRef.current.position.set(
-        basePos.x + normalDir.x * pullOffset.current,
-        basePos.y + floatY,
-        basePos.z + normalDir.z * pullOffset.current
-      );
+    if (slabPivotRef.current) {
+      const floatY = Math.sin(t * 0.95 + index * 1.4) * 0.08;
+      slabPivotRef.current.position.set(0, floatY, 0.26 + pullOffset.current);
 
-      const targetTiltX = isSelfHovered ? -spatialState.pointerNdcY * 0.24 : 0;
-      const targetTiltY = isSelfHovered ? spatialState.pointerNdcX * 0.28 : 0;
-      tiltX.current = THREE.MathUtils.lerp(tiltX.current, targetTiltX, dt * 7);
-      tiltY.current = THREE.MathUtils.lerp(tiltY.current, targetTiltY, dt * 7);
+      const targetTiltX = isSelfHovered ? -spatialState.pointerNdcY * 0.2 : 0;
+      const targetTiltY = isSelfHovered ? spatialState.pointerNdcX * 0.24 : 0;
+      tiltX.current = THREE.MathUtils.lerp(tiltX.current, targetTiltX, dt * 6.5);
+      tiltY.current = THREE.MathUtils.lerp(tiltY.current, targetTiltY, dt * 6.5);
 
-      groupRef.current.rotation.set(tiltX.current, angle + tiltY.current, 0);
-      groupRef.current.scale.setScalar(1 + hoverEnergy.current * 0.085);
-    }
-
-    if (bracketsRef.current) {
-      bracketsRef.current.scale.setScalar(1 + hoverEnergy.current * 0.055);
+      slabPivotRef.current.rotation.set(tiltX.current, tiltY.current, 0);
+      slabPivotRef.current.scale.setScalar(1 + hoverEnergy.current * 0.06);
     }
   });
 
@@ -464,7 +456,7 @@ function ArtifactPortalSlab({ project, index, total, didDragRef }: PortalSlabPro
     hoveredRef.current = true;
     spatialState.setHoveredProject(project.id);
     spatialState.cursorLabel = 'OPEN ↗';
-    soundEngine.playHoverChime(0.92 + index * 0.11);
+    soundEngine.playAlcoveChord(index);
   };
 
   const handlePointerOut = (e: ThreeEvent<PointerEvent>) => {
@@ -482,51 +474,66 @@ function ArtifactPortalSlab({ project, index, total, didDragRef }: PortalSlabPro
     e.stopPropagation();
     if (didDragRef.current) return;
     soundEngine.playClick(true);
-    spatialState.triggerPostPulse(0.85);
+    spatialState.triggerPostPulse(0.8);
     spatialState.setSelectedProject(project.id);
   };
 
-  const corners: [number, number, number][] = [
-    [-1.34, 1.72, 0],
-    [1.34, 1.72, -Math.PI / 2],
-    [1.34, -1.72, Math.PI],
-    [-1.34, -1.72, Math.PI / 2],
-  ];
-
   return (
-    <group ref={groupRef} position={basePos}>
-      <mesh position={[0, 1.98, 0.06]} geometry={stampGeo} material={stampMat} />
-      <mesh position={[0, 0, -0.05]} geometry={frameGeo} material={frameMat} />
-      <mesh position={[0, 0, 0.025]} geometry={laserFrameGeo} material={laserFrameMat} />
+    <group ref={alcoveRef} position={basePos} rotation={[0, angle, 0]}>
+      {/* Recessed Architectural Gallery Alcove Structure */}
+      {/* Back Matte Titanium Wall */}
+      <mesh position={[0, 0, -0.45]} material={nicheMat}>
+        <boxGeometry args={[3.18, 4.12, 0.14]} />
+      </mesh>
+      {/* Left & Right Fluted Architectural Pilasters */}
+      <mesh position={[-1.56, 0, -0.02]} material={nicheMat}>
+        <boxGeometry args={[0.18, 4.12, 0.96]} />
+      </mesh>
+      <mesh position={[1.56, 0, -0.02]} material={nicheMat}>
+        <boxGeometry args={[0.18, 4.12, 0.96]} />
+      </mesh>
+      {/* Top Canopy Lintel & Recessed Plinth Base */}
+      <mesh position={[0, 2.04, 0.02]} material={nicheMat}>
+        <boxGeometry args={[3.34, 0.18, 1.08]} />
+      </mesh>
+      <mesh position={[0, -2.04, 0.06]} material={nicheMat}>
+        <boxGeometry args={[3.38, 0.22, 1.18]} />
+      </mesh>
 
-      <group ref={bracketsRef} position={[0, 0, 0.05]}>
-        {corners.map(([cx, cy, rotZ], i) => (
-          <group key={i} position={[cx, cy, 0]} rotation={[0, 0, rotZ]}>
-            <mesh position={[0.11, 0, 0]} material={bracketMat}>
-              <boxGeometry args={[0.24, 0.022, 0.022]} />
-            </mesh>
-            <mesh position={[0, -0.11, 0]} material={bracketMat}>
-              <boxGeometry args={[0.022, 0.24, 0.022]} />
-            </mesh>
-          </group>
-        ))}
+      {/* Luminous Alcove Mood Accent Trim on Canopy & Plinth */}
+      <mesh position={[0, 1.94, 0.56]} material={plinthTrimMat}>
+        <boxGeometry args={[2.9, 0.028, 0.028]} />
+      </mesh>
+      <mesh position={[0, -1.92, 0.64]} material={plinthTrimMat}>
+        <boxGeometry args={[3.0, 0.028, 0.028]} />
+      </mesh>
+
+      {/* Soft Overhead Volumetric Alcove Mood Spotlight Cone */}
+      <mesh position={[0, 0.04, 0.12]} geometry={beamConeGeo} material={beamConeMat} />
+
+      {/* Alcove Header Mood Stamp */}
+      <mesh position={[0, 2.34, 0.25]} geometry={headerGeo} material={headerMat} />
+
+      {/* Levitating Interactive Holographic Project Slab inside the Alcove */}
+      <group ref={slabPivotRef} position={[0, 0, 0.26]}>
+        <mesh position={[0, 0, 0.02]} geometry={laserFrameGeo} material={laserFrameMat} />
+        <mesh
+          geometry={slabGeo}
+          material={slabMat}
+          onPointerOver={handlePointerOver}
+          onPointerOut={handlePointerOut}
+          onClick={handleClick}
+        />
       </group>
-
-      <mesh
-        position={[0, 0, 0.01]}
-        geometry={slabGeo}
-        material={slabMat}
-        onPointerOver={handlePointerOver}
-        onPointerOut={handlePointerOut}
-        onClick={handleClick}
-      />
     </group>
   );
 }
 
 export default function ArtifactsGalleryChamber() {
   const helixRef = useRef<THREE.Group>(null);
+  const alcoveLightRef = useRef<THREE.PointLight>(null);
   const currentAngleRef = useRef(0);
+  const lastSoundIndexRef = useRef(0);
   const didDragRef = useRef(false);
   const dragStateRef = useRef<{ active: boolean; startX: number; baseDrag: number }>({
     active: false,
@@ -534,18 +541,31 @@ export default function ArtifactsGalleryChamber() {
     baseDrag: 0,
   });
 
-  const haloGeo = useMemo(() => new THREE.TorusGeometry(4.4, 0.022, 12, 120), []);
+  const haloGeo = useMemo(() => new THREE.TorusGeometry(4.75, 0.02, 12, 120), []);
   const haloMat = useMemo(
     () =>
       new THREE.MeshBasicMaterial({
         color: '#D4AF37',
         transparent: true,
-        opacity: 0.45,
+        opacity: 0.36,
       }),
     []
   );
 
-  // Pointer drag-to-rotate directly on the Chamber 04 helix (when not in Inspect Mode)
+  // Trigger alcove harmonic resonance when galleryIndex changes cleanly inside Chamber 04
+  useEffect(() => {
+    return spatialState.subscribe('gallery', () => {
+      if (
+        spatialState.activeChamber === 3 &&
+        spatialState.galleryIndex !== lastSoundIndexRef.current
+      ) {
+        lastSoundIndexRef.current = spatialState.galleryIndex;
+        soundEngine.playAlcoveChord(spatialState.galleryIndex);
+      }
+    });
+  }, []);
+
+  // Pointer drag-to-rotate directly on the Chamber 04 alcoves (when not in Inspect Mode)
   useEffect(() => {
     const onPointerDown = (e: PointerEvent) => {
       if (
@@ -582,13 +602,11 @@ export default function ArtifactsGalleryChamber() {
       if (spatialState.cursorLabel === 'DRAG 360°') {
         spatialState.cursorLabel = null;
       }
-      // Snap cleanly to the nearest of the 4 monolith slabs after dragging
       if (didDragRef.current) {
         const step = Math.PI / 2;
         const totalTarget = -spatialState.galleryIndex * step + spatialState.galleryDragAngle;
         const nearestIdx = Math.round(-totalTarget / step);
         spatialState.setGalleryIndex(nearestIdx, true);
-        soundEngine.playClick(false);
         window.setTimeout(() => {
           didDragRef.current = false;
         }, 60);
@@ -612,7 +630,7 @@ export default function ArtifactsGalleryChamber() {
     };
   }, [haloGeo, haloMat]);
 
-  const themeSecCol = useMemo(() => new THREE.Color(), []);
+  const scratchColor = useMemo(() => new THREE.Color(), []);
 
   useFrame((state, rawDelta) => {
     const dt = Math.min(rawDelta, 0.05);
@@ -621,24 +639,27 @@ export default function ArtifactsGalleryChamber() {
     if (helixRef.current) helixRef.current.visible = visible;
     if (!visible) return;
 
-    themeSecCol.set(THEMES[spatialState.theme].secondary);
-    haloMat.color.lerp(themeSecCol, dt * 5);
+    const activeProject = ARTIFACT_PROJECTS[spatialState.galleryIndex] || ARTIFACT_PROJECTS[0];
+    scratchColor.set(activeProject.accent);
+    haloMat.color.lerp(scratchColor, dt * 4.5);
 
-    const step = (Math.PI * 2) / ARTIFACT_PROJECTS.length; // PI / 2 per slab
+    // Smoothly shift the Chamber 04 overhead gallery mood spotlight to the focused alcove's signature color
+    if (alcoveLightRef.current) {
+      alcoveLightRef.current.color.lerp(scratchColor, dt * 5.0);
+    }
+
+    const step = (Math.PI * 2) / ARTIFACT_PROJECTS.length;
     let desiredRotY: number;
 
     if (spatialState.galleryManualActive || spatialState.hoveredProjectId) {
-      // Shortest-path angular rotation straight to the selected/hovered slab facing front (+Z)
       const baseTarget = -spatialState.galleryIndex * step + spatialState.galleryDragAngle;
-      // Keep shortest angular wrap around currentAngleRef
       let diff = baseTarget - currentAngleRef.current;
       while (diff > Math.PI) diff -= Math.PI * 2;
       while (diff < -Math.PI) diff += Math.PI * 2;
       desiredRotY = currentAngleRef.current + diff;
     } else {
-      // Natural smooth scroll progression cycling through slabs 0 -> 3
       const localP = THREE.MathUtils.clamp((p - 0.68) / 0.2, 0, 1);
-      desiredRotY = -localP * (Math.PI * 1.5) + Math.sin(state.clock.elapsedTime * 0.25) * 0.04;
+      desiredRotY = -localP * (Math.PI * 1.5) + Math.sin(state.clock.elapsedTime * 0.22) * 0.03;
       const impliedIdx = Math.min(
         ARTIFACT_PROJECTS.length - 1,
         Math.max(0, Math.round(localP * (ARTIFACT_PROJECTS.length - 1)))
@@ -649,26 +670,32 @@ export default function ArtifactsGalleryChamber() {
       }
     }
 
-    currentAngleRef.current = THREE.MathUtils.lerp(currentAngleRef.current, desiredRotY, dt * 6.8);
+    currentAngleRef.current = THREE.MathUtils.lerp(currentAngleRef.current, desiredRotY, dt * 6.5);
     if (helixRef.current) {
       helixRef.current.rotation.y = currentAngleRef.current;
     }
   });
 
   return (
-    <group ref={helixRef} position={[0, -28, -34]}>
-      <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, -2.05, 0]} geometry={haloGeo} material={haloMat} />
-      <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, 2.25, 0]} geometry={haloGeo} material={haloMat} />
+    <group position={[0, -28, -34]}>
+      {/* Dynamic Per-Alcove Mood Overhead Gallery Light */}
+      <pointLight ref={alcoveLightRef} position={[0, 3.6, 5.8]} intensity={14} distance={18} decay={1.5} color="#00DFC8" />
 
-      {ARTIFACT_PROJECTS.map((project, idx) => (
-        <ArtifactPortalSlab
-          key={project.id}
-          project={project}
-          index={idx}
-          total={ARTIFACT_PROJECTS.length}
-          didDragRef={didDragRef}
-        />
-      ))}
+      <group ref={helixRef}>
+        <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, -2.25, 0]} geometry={haloGeo} material={haloMat} />
+        <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, 2.35, 0]} geometry={haloGeo} material={haloMat} />
+
+        {/* 4 Distinct Lit 3D Project Alcoves */}
+        {ARTIFACT_PROJECTS.map((project, idx) => (
+          <SpatialProjectAlcove
+            key={project.id}
+            project={project}
+            index={idx}
+            total={ARTIFACT_PROJECTS.length}
+            didDragRef={didDragRef}
+          />
+        ))}
+      </group>
     </group>
   );
 }

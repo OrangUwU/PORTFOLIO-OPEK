@@ -4,13 +4,13 @@ import { useEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
 import { spatialState } from '@/lib/spatialState';
 
-const SESSION_BOOT_KEY = 'opek_monolith_v3_booted';
+const SESSION_BOOT_KEY = 'opek_monolith_v4_booted';
 
 const CALIBRATION_STAGES = [
-  { atMs: 120, code: '01', label: 'WEBGL2_CORE // ACES_FILMIC' },
-  { atMs: 480, code: '02', label: 'PLASMA_SINGULARITY // VERNIER_RIG' },
-  { atMs: 920, code: '03', label: 'IJEN_VOLUMETRIC_GIS // LIVE_METEO' },
-  { atMs: 1380, code: '04', label: 'FPV_SPLINE_BUS // FREE_ORBIT_READY' },
+  { atMs: 120, code: '01', label: 'CNC_MONOLITH // MOUSE_REVEAL_GLSL' },
+  { atMs: 480, code: '02', label: 'OPTICAL_CORE // IOR_1.52_DISPERSION' },
+  { atMs: 920, code: '03', label: 'IJEN_ATMOSPHERE // LIVE_OPEN_METEO' },
+  { atMs: 1380, code: '04', label: '3D_ALCOVES // FREE_ORBIT_READY' },
 ];
 
 export default function BootShutter() {
@@ -176,7 +176,7 @@ export default function BootShutter() {
           <div className="flex items-center gap-2.5">
             <span className="h-2.5 w-2.5 rounded-full bg-[#FF4D00] pulse-solar" />
             <span className="font-mono text-[11px] font-bold tracking-[0.22em] text-[#E8E6E1]">
-              [OPEK // MONOLITH v3.0]
+              [OPEK // MONOLITH v4.0]
             </span>
           </div>
           <span className="font-mono text-[10px] tracking-[0.16em] text-[#D4AF37] tabular-nums">

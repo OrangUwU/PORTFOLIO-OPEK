@@ -21,7 +21,7 @@ interface CalderaPinSpec {
 
 const CALDERA_PINS: CalderaPinSpec[] = [
   { id: 'ijen-paltuding', x: -4.1, z: 3.6, preset: 'dvrp', color: '#00DFC8' },
-  { id: 'ijen-bluefire', x: 1.05, z: -0.6, preset: 'crater', color: '#4DA6FF' },
+  { id: 'ijen-bluefire', x: 1.05, z: -0.6, preset: 'bluefire', color: '#4DA6FF' },
   { id: 'ijen-rim', x: -1.45, z: -1.75, preset: 'caldera', color: '#FF4D00' },
   { id: 'ijen-smartnode', x: -2.65, z: 1.9, preset: 'dvrp', color: '#D4AF37' },
 ];
@@ -49,6 +49,7 @@ function sampleCalderaElevation(x: number, z: number): number {
 
 const TERRAIN_VERTEX = /* glsl */ `
   varying vec3 vLocalPos;
+  varying vec3 vWorldPos;
   varying vec3 vNormal;
   varying float vElev;
 
@@ -56,7 +57,9 @@ const TERRAIN_VERTEX = /* glsl */ `
     vLocalPos = position;
     vElev = position.y;
     vNormal = normalize(normalMatrix * normal);
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    vec4 wp = modelMatrix * vec4(position, 1.0);
+    vWorldPos = wp.xyz;
+    gl_Position = projectionMatrix * viewMatrix * wp;
   }
 `;
 
@@ -71,13 +74,17 @@ const TERRAIN_FRAGMENT = /* glsl */ `
   uniform vec3 uVoidBg;
 
   varying vec3 vLocalPos;
+  varying vec3 vWorldPos;
   varying vec3 vNormal;
   varying float vElev;
 
   void main() {
     vec3 N = normalize(vNormal);
+    vec3 V = normalize(cameraPosition - vWorldPos);
     vec3 L = normalize(vec3(0.5, 0.85, 0.42));
     float diff = clamp(dot(N, L), 0.0, 1.0);
+    // Explore Primland-style crisp ridge rim illumination
+    float ridgeRim = pow(1.0 - max(dot(N, V), 0.0), 2.8) * smoothstep(0.45, 2.2, vElev);
 
     // Dark obsidian volcanic rock vs Arctic Titanium anodized topographic terrain
     vec3 darkLow = vec3(0.03, 0.032, 0.042);
@@ -98,24 +105,34 @@ const TERRAIN_FRAGMENT = /* glsl */ `
     float majorD = abs(fract(vElev / majorStep - 0.5) - 0.5) / max(fwidth(vElev / majorStep), 0.0001);
     float minorD = abs(fract(vElev / minorStep - 0.5) - 0.5) / max(fwidth(vElev / minorStep), 0.0001);
     float majorMask = 1.0 - min(majorD, 1.0);
-    float minorMask = (1.0 - min(minorD, 1.0)) * 0.32;
+    float minorMask = (1.0 - min(minorD, 1.0)) * 0.3;
 
     float rDist = length(vLocalPos.xz);
     float scanBand = smoothstep(0.62, 0.0, abs(rDist - uScanRadius)) * (1.0 - smoothstep(5.5, 7.6, uScanRadius));
     float scanCore = smoothstep(0.16, 0.0, abs(rDist - uScanRadius)) * (1.0 - smoothstep(5.5, 7.6, uScanRadius));
 
+    // Blue Fire fumarole cobalt glow on SE caldera wall
+    float blueDist = length(vLocalPos.xz - vec2(1.05, -0.6));
+    float blueGlow = exp(-blueDist * blueDist * 2.2) * (0.65 + 0.25 * sin(uTime * 3.4));
+
     vec3 contourCol = mix(uSecondary, uPrimary, smoothstep(0.75, 2.1, vElev));
     vec3 solidCol = baseCol * (0.42 + diff * 0.78);
 
-    // On light mode, blend contours crisply; on dark mode, add luminous contour lines
     vec3 darkContoured = solidCol
-      + contourCol * (majorMask * 0.88 + minorMask * 0.22)
-      + uPrimary * (majorMask * scanBand * 2.1 + minorMask * scanBand * 0.95 + scanCore * 0.85);
+      + contourCol * (majorMask * 0.78 + minorMask * 0.2)
+      + mix(uSecondary, vec3(0.45, 0.85, 0.95), 0.35) * ridgeRim * 0.52
+      + vec3(0.18, 0.58, 1.0) * blueGlow * 0.85
+      + uPrimary * (majorMask * scanBand * 1.9 + minorMask * scanBand * 0.8 + scanCore * 0.75);
 
-    vec3 lightContoured = mix(solidCol, contourCol, clamp(majorMask * 0.65 + minorMask * 0.2, 0.0, 0.85));
-    lightContoured = mix(lightContoured, uPrimary, clamp(scanBand * majorMask * 0.9 + scanCore * 0.65, 0.0, 0.95));
+    vec3 lightContoured = mix(solidCol, contourCol, clamp(majorMask * 0.62 + minorMask * 0.18, 0.0, 0.85));
+    lightContoured = mix(lightContoured, uPrimary, clamp(scanBand * majorMask * 0.85 + scanCore * 0.6, 0.0, 0.95));
 
     vec3 shaded = mix(darkContoured, lightContoured, uIsLight);
+
+    // Layered Elevation Valley Mist (Explore Primland atmospheric depth)
+    float valleyMist = (1.0 - smoothstep(-0.25, 0.95, vElev)) * 0.42;
+    vec3 mistTint = mix(vec3(0.05, 0.09, 0.13), vec3(0.91, 0.90, 0.87), uIsLight);
+    shaded = mix(shaded, mistTint, valleyMist);
 
     // CAD Wireframe grid mode blend
     float gx = abs(fract(vLocalPos.x * 1.8 - 0.5) - 0.5) / max(fwidth(vLocalPos.x * 1.8), 0.0001);
@@ -123,14 +140,14 @@ const TERRAIN_FRAGMENT = /* glsl */ `
     float cadGrid = 1.0 - min(min(gx, gz), 1.0);
     vec3 cadBase = mix(vec3(0.02, 0.022, 0.028), vec3(0.92, 0.91, 0.88), uIsLight);
     vec3 cadCol = mix(
-      cadBase + uSecondary * cadGrid * 0.56 + uPrimary * majorMask * (1.15 + scanBand * 1.4) + uPrimary * scanCore * 0.95,
-      mix(cadBase, uPrimary, clamp(majorMask * 0.9 + cadGrid * 0.25 + scanCore * 0.7, 0.0, 1.0)),
+      cadBase + uSecondary * cadGrid * 0.52 + uPrimary * majorMask * (1.1 + scanBand * 1.35) + uPrimary * scanCore * 0.88,
+      mix(cadBase, uPrimary, clamp(majorMask * 0.88 + cadGrid * 0.25 + scanCore * 0.68, 0.0, 1.0)),
       uIsLight
     );
 
     vec3 col = mix(shaded, cadCol, uWireframe);
 
-    float edgeFade = 1.0 - smoothstep(4.8, 6.4, max(abs(vLocalPos.x), abs(vLocalPos.z)));
+    float edgeFade = 1.0 - smoothstep(4.6, 6.4, max(abs(vLocalPos.x), abs(vLocalPos.z)));
     col = mix(uVoidBg, col, edgeFade * uReveal);
 
     gl_FragColor = vec4(col, 1.0);

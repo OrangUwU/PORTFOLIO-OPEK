@@ -123,7 +123,7 @@ export default function TelemetryHud({ perf }: TelemetryHudProps) {
               style={{ backgroundColor: 'var(--theme-primary)' }}
             />
             <span className="font-mono text-[10px] sm:text-[11px] font-bold tracking-[0.16em] theme-ink whitespace-nowrap">
-              OPEK // <span className="theme-primary">v3.0</span>
+              OPEK // <span className="theme-primary">v4.0</span>
             </span>
             <span className="hidden lg:inline-block h-3 w-[1px] bg-[var(--theme-glass-border)]" />
             <span className="hidden lg:inline-block font-mono text-[10px] tracking-[0.12em] theme-secondary tabular-nums whitespace-nowrap">
@@ -171,7 +171,7 @@ export default function TelemetryHud({ perf }: TelemetryHudProps) {
             {/* Free-Orbit [INSPECT 3D] Toggle (Shortcut: O) */}
             <button
               type="button"
-              data-cursor={inspectMode ? 'WARP' : 'DRAG 360°'}
+              data-cursor={inspectMode ? 'FLY TO' : 'DRAG 360°'}
               onClick={handleToggleInspect}
               title="Free-Orbit 3D Inspect Mode (Shortcut: O)"
               className={`monolith-glass rounded-full px-2.5 sm:px-3 py-1.5 flex items-center gap-1.5 font-mono text-[10px] font-bold tracking-[0.12em] transition-colors cursor-pointer ${
@@ -273,7 +273,7 @@ export default function TelemetryHud({ perf }: TelemetryHudProps) {
               <MagneticWrapper key={item.code} strength={0.42}>
                 <button
                   type="button"
-                  data-cursor="WARP"
+                  data-cursor="FLY TO"
                   onClick={() => handleJumpChamber(item.scrollTarget, item.index)}
                   onMouseEnter={() => soundEngine.playHoverChime(0.85 + item.index * 0.08)}
                   className="group flex items-center gap-2.5 cursor-pointer py-1 px-1"

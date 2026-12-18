@@ -202,28 +202,43 @@ export default function CommandPalette() {
         id: 'cmd-awards',
         group: 'OPERATOR CLI',
         title: 'awards — Verified Honors & Research',
-        subtitle: 'OPSI & SMA Jatim 2026 · IMPACT 2026 · IEFC 2026 · National English Olympiad 2025',
+        subtitle: 'OPSI & SMA Jatim 2026 · IMPACT 2026 · IEFC 2026 · Nat. English Olympiad 2025',
         keywords: 'awards honors research opsi impact iefc olympiad',
         icon: Terminal,
         run: () => {
           soundEngine.playHoverChime(1.3);
           setCliOutput(
-            '★ OPSI & SMA Jatim Awards 2026 — Lead Researcher (Kawah Ijen Inclusive Geotourism)\n★ IMPACT 2026 Researcher · IEFC 2026 Systems Architect\n★ National English Olympiad 2025 — Winner (90/100, 6th Place National)\n★ SMAN 1 Giri — Rank #1 Grade 10 (Semester 1 & 2)'
+            '★ OPSI & SMA Jatim Awards 2026 — Lead Researcher ("Intervensi Digital Inklusif pada Ekosistem Geowisata Kawah Ijen")\n★ IMPACT 2026 Field Researcher · IEFC 2026 Systems Architect (waste.ijencare.my.id)\n★ National English Olympiad 2025 — Winner (90/100, 6th Place) & Finalist (87/100)\n★ SMAN 1 Giri Banyuwangi — Rank #1 Grade 10 (Semester 1 & 2)'
           );
         },
       },
       {
-        id: 'cmd-copy-email',
+        id: 'cmd-github',
         group: 'OPERATOR CLI',
-        title: 'copy email — Copy Direct Contact & Portfolio Link',
+        title: 'github — Live @OrangUwU Repository Telemetry',
+        subtitle: 'Public repos, total stars, top languages & latest active deployment',
+        keywords: 'github repos stars orangwu code git',
+        icon: Terminal,
+        run: () => {
+          soundEngine.playHoverChime(1.25);
+          const ghText = github
+            ? `GITHUB // @${github.login} (${github.live ? 'LIVE API' : 'CACHED'})\nPUBLIC REPOS: ${github.publicRepos} · TOTAL STARS: ${github.totalStars} · FOLLOWERS: ${github.followers}\nTOP STACK: ${github.topLanguages.join(' · ')}\nLATEST REPO: ${github.latestRepo} (${github.profileUrl})`
+            : 'GITHUB // @OrangUwU · https://github.com/OrangUwU';
+          setCliOutput(ghText);
+        },
+      },
+      {
+        id: 'cmd-copy-link',
+        group: 'OPERATOR CLI',
+        title: 'copy link — Copy Direct Portfolio & Contact URL',
         subtitle: 'Copies portfolioopek.vercel.app & @OrangUwU / @okayopek contact bundle',
-        keywords: 'copy email contact link clipboard',
+        keywords: 'copy link email contact url clipboard share',
         icon: Copy,
         run: () => {
           soundEngine.playClick(true);
-          const text = 'Achmad Taufiqur Rachman (Opek) — https://portfolioopek.vercel.app | GitHub: https://github.com/OrangUwU | IG: @okayopek';
+          const text = 'https://portfolioopek.vercel.app — Achmad Taufiqur Rachman (Opek) | GitHub: https://github.com/OrangUwU | IG: @okayopek';
           navigator.clipboard?.writeText(text).catch(() => {});
-          setCliOutput('COPIED TO CLIPBOARD // portfolioopek.vercel.app · @OrangUwU · @okayopek');
+          setCliOutput('COPIED TO CLIPBOARD // https://portfolioopek.vercel.app · @OrangUwU · @okayopek');
         },
       }
     );
@@ -288,7 +303,7 @@ export default function CommandPalette() {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={handleKeyDown}
-            placeholder="Jump to chamber, open dossier, switch theme, or type `whoami`, `ijen`, `awards`..."
+            placeholder="Jump to chamber, enter alcove, switch theme, or type `whoami`, `ijen`, `awards`, `github`, `copy link`..."
             className="flex-1 min-w-0 bg-transparent font-mono text-xs theme-ink placeholder:opacity-45 outline-none"
           />
           <button

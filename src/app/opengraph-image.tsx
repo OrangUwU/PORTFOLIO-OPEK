@@ -45,7 +45,7 @@ export default function OpenGraphImage() {
                 backgroundColor: '#FF4D00',
               }}
             />
-            <span>OPEK // SPATIAL MONOLITH v3.0</span>
+            <span>OPEK // SPATIAL MONOLITH v4.0</span>
           </div>
           <span style={{ color: '#E8E6E1', opacity: 0.72 }}>-8.2162°, 114.3725°</span>
         </div>

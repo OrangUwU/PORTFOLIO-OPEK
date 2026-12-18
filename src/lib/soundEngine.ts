@@ -306,6 +306,83 @@ class SpatialSoundEngine {
     osc.stop(now + 0.055);
   }
 
+  /** Deep damped harmonic shockwave resonance when clicking the Optical Crystal Core */
+  public playCoreShockwave(): void {
+    if (!this.enabled) return;
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+
+    // Sub-bass gravitational thump
+    const sub = ctx.createOscillator();
+    const subGain = ctx.createGain();
+    sub.type = 'sine';
+    sub.frequency.setValueAtTime(118, now);
+    sub.frequency.exponentialRampToValueAtTime(38, now + 0.45);
+    subGain.gain.setValueAtTime(0.16, now);
+    subGain.gain.exponentialRampToValueAtTime(0.0008, now + 0.55);
+    sub.connect(subGain);
+    subGain.connect(ctx.destination);
+    sub.start(now);
+    sub.stop(now + 0.58);
+
+    // Shimmering crystal harmonic overtones
+    [523.25, 783.99, 1046.5, 1318.5].forEach((freq, idx) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      const t = now + idx * 0.028;
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, t);
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.linearRampToValueAtTime(0.038 / (idx + 1), t + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.85);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.88);
+    });
+  }
+
+  /** Distinct Cartier-inspired harmonic resonance chord tailored to each of the 4 Project Alcoves */
+  public playAlcoveChord(alcoveIdx: number): void {
+    if (!this.enabled) return;
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+
+    const voicings: number[][] = [
+      [293.66, 440.0, 554.37], // Alcove 01: Dmaj (Crater Teal)
+      [261.63, 392.0, 493.88], // Alcove 02: Cmaj7 (Safety Orange)
+      [329.63, 493.88, 659.25], // Alcove 03: E5/Oct (Champagne Gold)
+      [246.94, 369.99, 440.0], // Alcove 04: Bm7 (Atmospheric Slate)
+    ];
+    const notes = voicings[alcoveIdx % voicings.length];
+
+    notes.forEach((freq, idx) => {
+      const osc = ctx.createOscillator();
+      const filter = ctx.createBiquadFilter();
+      const gain = ctx.createGain();
+      const t = now + idx * 0.032;
+
+      osc.type = idx === 0 ? 'triangle' : 'sine';
+      osc.frequency.setValueAtTime(freq, t);
+
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(1800, t);
+      filter.frequency.exponentialRampToValueAtTime(520, t + 0.55);
+
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.linearRampToValueAtTime(0.032, t + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.58);
+
+      osc.connect(filter);
+      filter.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.62);
+    });
+  }
+
   /** CAD wireframe mode confirmation dual-tone */
   public playWireframeToggle(wireframeOn: boolean): void {
     if (!this.enabled) return;

@@ -23,7 +23,7 @@ const SpatialWorld = dynamic(() => import('@/components/canvas/SpatialWorld'), {
     <div className="fixed inset-0 flex flex-col items-center justify-center bg-[#070709] text-[#E8E6E1] font-mono">
       <div className="w-10 h-10 rounded-full border border-[#FF4D00]/40 border-t-[#FF4D00] animate-spin mb-4" />
       <div className="text-[11px] font-bold tracking-[0.24em] text-[#D4AF37]">
-        INITIALIZING OPEK // SPATIAL MONOLITH v3.0
+        INITIALIZING OPEK // SPATIAL MONOLITH v4.0
       </div>
       <div className="text-[10px] tracking-[0.18em] text-[#E8E6E1]/45 mt-1">
         WEBGL2 · GLSL · POSTFX · LIVE TELEMETRY

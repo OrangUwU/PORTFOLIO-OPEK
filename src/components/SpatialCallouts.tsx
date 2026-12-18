@@ -21,19 +21,19 @@ const CALLOUTS: CalloutConfig[] = [
     id: 'plasma-core',
     chamberMin: 0.0,
     chamberMax: 0.43,
-    title: 'PLASMA CORE // GLSL',
-    subtitle: 'IOR 1.55 · RAY-INTERFERENCE',
-    detail: 'Procedural 3D harmonic plasma singularity encased inside a dispersive MeshTransmissionMaterial crystal.',
-    offsetX: -175,
+    title: 'OPTICAL CORE // IOR 1.52',
+    subtitle: 'CLICK FOR SHOCKWAVE',
+    detail: 'Dispersive MeshTransmissionMaterial crystal encasing a procedural GLSL plasma singularity. Click to pulse the 1,260-particle halo.',
+    offsetX: -178,
     offsetY: -86,
   },
   {
     id: 'vernier-ring',
     chamberMin: 0.0,
     chamberMax: 0.43,
-    title: 'VERNIER RING // TI-6AL-4V',
-    subtitle: '72-DIV LASER CALIBRATION',
-    detail: 'Counter-rotating titanium graduation ring with live GLSL sweeping solar laser arc.',
+    title: 'CNC RING // TI-6AL-4V',
+    subtitle: 'MOUSE-REVEAL TITANIUM',
+    detail: 'Machined bead-blasted titanium casing with laser-etched Banyuwangi topographic isolines unveiled beneath the cursor light cone.',
     offsetX: 118,
     offsetY: -64,
   },
@@ -41,8 +41,8 @@ const CALLOUTS: CalloutConfig[] = [
     id: 'sat-0',
     chamberMin: 0.16,
     chamberMax: 0.43,
-    title: 'CAD SAT-01 // TELEMETRY',
-    subtitle: 'INCLINED ORBITAL NODE',
+    title: 'CAD NODE-01 // TELEMETRY',
+    subtitle: 'INCLINED ORBITAL BEACON',
     detail: 'Autonomous micro-satellite beacon locking telemetry alignment across Chamber 02 radial dissection.',
     offsetX: 105,
     offsetY: 56,
@@ -51,9 +51,9 @@ const CALLOUTS: CalloutConfig[] = [
     id: 'sat-1',
     chamberMin: 0.18,
     chamberMax: 0.43,
-    title: 'CAD SAT-02 // GYRO',
-    subtitle: 'PHASE STABILIZER',
-    detail: 'Secondary inclined orbital beacon tracking angular velocity & optical dispersion.',
+    title: 'CAD NODE-02 // GYRO',
+    subtitle: 'INERTIAL STABILIZER',
+    detail: 'Secondary inclined orbital node governing mass-damped angular inertia & optical dispersion.',
     offsetX: -195,
     offsetY: 62,
   },
@@ -77,7 +77,7 @@ const CALLOUTS: CalloutConfig[] = [
     detail: 'Active sulfuric gas ignition vent emitting rising volumetric plumes above the turquoise acid lake.',
     offsetX: 98,
     offsetY: -54,
-    preset: 'crater',
+    preset: 'bluefire',
   },
   {
     id: 'ijen-rim',
@@ -210,8 +210,8 @@ export default function SpatialCallouts() {
                 lineRefs.current[idx] = el;
               }}
               stroke="var(--theme-primary)"
-              strokeWidth="1"
-              strokeDasharray="3 3"
+              strokeWidth="0.8"
+              strokeDasharray="2 3"
               style={{ opacity: 0 }}
             />
             <line
@@ -219,7 +219,7 @@ export default function SpatialCallouts() {
                 elbowRefs.current[idx] = el;
               }}
               stroke="var(--theme-primary)"
-              strokeWidth="1.4"
+              strokeWidth="1"
               style={{ opacity: 0 }}
             />
             <circle
