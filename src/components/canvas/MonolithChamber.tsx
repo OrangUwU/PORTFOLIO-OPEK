@@ -1,11 +1,12 @@
 'use client';
 
 import { useEffect, useMemo, useRef } from 'react';
-import { useFrame } from '@react-three/fiber';
+import { useFrame, ThreeEvent } from '@react-three/fiber';
 import { MeshTransmissionMaterial } from '@react-three/drei';
 import * as THREE from 'three';
 import { PerformanceTier } from '@/hooks/usePerformanceTier';
-import { spatialState } from '@/lib/spatialState';
+import { spatialState, THEMES } from '@/lib/spatialState';
+import { soundEngine } from '@/lib/soundEngine';
 
 interface MonolithChamberProps {
   perf: PerformanceTier;
@@ -25,7 +26,6 @@ interface SatelliteSpec {
   radius: number;
   speed: number;
   phase: number;
-  accent: string;
 }
 
 const PLASMA_VERTEX = /* glsl */ `
@@ -49,11 +49,12 @@ const PLASMA_VERTEX = /* glsl */ `
 const PLASMA_FRAGMENT = /* glsl */ `
   uniform float uTime;
   uniform float uEnergy;
+  uniform vec3 uPrimary;
+  uniform vec3 uSecondary;
   varying vec3 vNormal;
   varying vec3 vWorldPos;
   varying vec3 vLocalDir;
 
-  // Multi-harmonic 3D plasma interference field
   float plasmaField(vec3 p, float t) {
     float a = sin(p.x * 5.2 + t * 2.2) * cos(p.y * 4.8 - t * 1.9);
     float b = sin((p.y + p.z) * 7.5 + t * 3.1) * 0.55;
@@ -70,18 +71,15 @@ const PLASMA_FRAGMENT = /* glsl */ `
     float f2 = plasmaField(vLocalDir * 2.4 + vec3(f1 * 0.5), -uTime * 0.8);
     float filaments = pow(clamp(f1 * 0.6 + f2 * 0.65, 0.0, 1.0), 1.8);
 
-    vec3 obsidianCore = vec3(0.14, 0.03, 0.01);
-    vec3 solarAmber = vec3(1.0, 0.302, 0.0);    // #FF4D00
-    vec3 champagneGold = vec3(0.831, 0.686, 0.216); // #D4AF37
-    vec3 whiteHot = vec3(1.0, 0.94, 0.82);
+    vec3 deepCore = vec3(0.08, 0.03, 0.02);
+    vec3 whiteHot = vec3(1.0, 0.96, 0.90);
 
-    vec3 col = mix(obsidianCore, solarAmber, smoothstep(0.18, 0.72, filaments));
-    col = mix(col, champagneGold, smoothstep(0.55, 0.92, f2));
+    vec3 col = mix(deepCore, uPrimary, smoothstep(0.18, 0.72, filaments));
+    col = mix(col, uSecondary, smoothstep(0.55, 0.92, f2));
     col += whiteHot * pow(filaments, 3.2) * (0.7 + uEnergy * 0.5);
-    col += mix(solarAmber, champagneGold, 0.45) * fresnel * (1.25 + uEnergy * 0.8);
+    col += mix(uPrimary, uSecondary, 0.45) * fresnel * (1.25 + uEnergy * 0.8);
 
-    // Push above luminanceThreshold 0.85 so core filaments glow luxuriously through the crystal
-    gl_FragColor = vec4(col * (1.35 + uEnergy * 0.65), 1.0);
+    gl_FragColor = vec4(col * (1.3 + uEnergy * 0.65), 1.0);
   }
 `;
 
@@ -98,34 +96,31 @@ const VERNIER_VERTEX = /* glsl */ `
 const VERNIER_FRAGMENT = /* glsl */ `
   uniform float uTime;
   uniform float uDissect;
+  uniform vec3 uPrimary;
+  uniform vec3 uSecondary;
   varying vec2 vUv;
   varying vec3 vPos;
 
   void main() {
     float r = length(vPos.xy);
-    float angle = atan(vPos.y, vPos.x); // -PI..PI
+    float angle = atan(vPos.y, vPos.x);
     float normAngle = (angle + 3.14159265) / 6.2831853;
 
-    // 72 minor vernier graduation ticks + 12 major precision indices
     float minorTicks = smoothstep(0.91, 0.985, abs(sin(angle * 36.0)));
     float majorTicks = smoothstep(0.97, 0.996, abs(sin(angle * 6.0)));
 
     float innerBand = smoothstep(2.38, 2.40, r) * (1.0 - smoothstep(2.47, 2.49, r));
     float tickBand = smoothstep(2.36, 2.38, r) * (1.0 - smoothstep(2.44 + majorTicks * 0.08, 2.46 + majorTicks * 0.08, r));
 
-    // Rotating solar laser sweep arc around the Vernier ring
     float laserPhase = fract(normAngle - uTime * 0.24);
     float laserArc = smoothstep(0.22, 0.0, laserPhase);
     float laserEdge = smoothstep(0.025, 0.0, abs(r - 2.495));
 
-    vec3 titanium = vec3(0.09, 0.092, 0.11);
-    vec3 gold = vec3(0.831, 0.686, 0.216);
-    vec3 solar = vec3(1.0, 0.302, 0.0);
-
+    vec3 titanium = vec3(0.11, 0.11, 0.13);
     vec3 col = titanium * innerBand * 0.6;
-    col += gold * minorTicks * tickBand * 0.85;
-    col += solar * majorTicks * tickBand * (1.65 + uDissect * 0.8);
-    col += solar * laserArc * laserEdge * 2.2;
+    col += uSecondary * minorTicks * tickBand * 0.9;
+    col += uPrimary * majorTicks * tickBand * (1.65 + uDissect * 0.8);
+    col += uPrimary * laserArc * laserEdge * 2.1;
 
     float alpha = clamp(innerBand * 0.45 + (minorTicks * 0.65 + majorTicks) * tickBand + laserArc * laserEdge * 0.95, 0.0, 1.0);
     if (alpha < 0.02) discard;
@@ -140,10 +135,10 @@ function smoothstep(edge0: number, edge1: number, x: number): number {
 }
 
 const SATELLITES: SatelliteSpec[] = [
-  { inclinationX: 0.55, inclinationZ: 0.22, radius: 2.85, speed: 0.85, phase: 0.0, accent: '#FF5512' },
-  { inclinationX: -0.68, inclinationZ: 0.45, radius: 3.12, speed: -0.72, phase: 1.57, accent: '#F2C94C' },
-  { inclinationX: 0.32, inclinationZ: -0.74, radius: 2.95, speed: 0.96, phase: 3.14, accent: '#FF5512' },
-  { inclinationX: -0.42, inclinationZ: -0.52, radius: 3.35, speed: -0.64, phase: 4.71, accent: '#E8E6E1' },
+  { inclinationX: 0.55, inclinationZ: 0.22, radius: 2.85, speed: 0.85, phase: 0.0 },
+  { inclinationX: -0.68, inclinationZ: 0.45, radius: 3.12, speed: -0.72, phase: 1.57 },
+  { inclinationX: 0.32, inclinationZ: -0.74, radius: 2.95, speed: 0.96, phase: 3.14 },
+  { inclinationX: -0.42, inclinationZ: -0.52, radius: 3.35, speed: -0.64, phase: 4.71 },
 ];
 
 export default function MonolithChamber({ perf }: MonolithChamberProps) {
@@ -159,7 +154,10 @@ export default function MonolithChamber({ perf }: MonolithChamberProps) {
   const satRefs = useRef<(THREE.Group | null)[]>([]);
   const beamLineRef = useRef<THREE.LineSegments>(null);
 
-  // 12 deterministic radial CAD sub-assembly pieces for Chamber 02 Optical Dissection
+  // Per-satellite transient click/hover pulse energies
+  const satPulses = useRef<number[]>([0, 0, 0, 0]);
+  const coreClickPulse = useRef(0);
+
   const cadPieces = useMemo<CadPieceSpec[]>(() => {
     const items: CadPieceSpec[] = [];
     for (let i = 0; i < 12; i++) {
@@ -188,7 +186,6 @@ export default function MonolithChamber({ perf }: MonolithChamberProps) {
     return items;
   }, []);
 
-  // Shared Geometries & Shaders (explicitly disposed on unmount)
   const {
     plasmaGeo,
     plasmaMat,
@@ -203,8 +200,12 @@ export default function MonolithChamber({ perf }: MonolithChamberProps) {
     titaniumMat,
     goldMat,
     chromeMat,
+    satPrimaryMat,
+    satSecondaryMat,
+    satRingMat,
     solarBeamGeo,
     solarBeamMat,
+    cageMat,
   } = useMemo(() => {
     const pGeo = new THREE.IcosahedronGeometry(0.68, 4);
     const pMat = new THREE.ShaderMaterial({
@@ -214,6 +215,8 @@ export default function MonolithChamber({ perf }: MonolithChamberProps) {
       uniforms: {
         uTime: { value: 0 },
         uEnergy: { value: 0.25 },
+        uPrimary: { value: new THREE.Color('#FF4D00') },
+        uSecondary: { value: new THREE.Color('#D4AF37') },
       },
     });
 
@@ -229,6 +232,8 @@ export default function MonolithChamber({ perf }: MonolithChamberProps) {
       uniforms: {
         uTime: { value: 0 },
         uDissect: { value: 0 },
+        uPrimary: { value: new THREE.Color('#FF4D00') },
+        uSecondary: { value: new THREE.Color('#D4AF37') },
       },
     });
 
@@ -258,7 +263,14 @@ export default function MonolithChamber({ perf }: MonolithChamberProps) {
       roughness: 0.12,
     });
 
-    // 12 dynamic laser telemetry beams (24 vertices = 12 segments from core -> each CAD component)
+    const sPMat = new THREE.MeshBasicMaterial({ color: '#FF5512', toneMapped: false });
+    const sSMat = new THREE.MeshBasicMaterial({ color: '#F2C94C', toneMapped: false });
+    const sRMat = new THREE.MeshBasicMaterial({
+      color: '#D4AF37',
+      transparent: true,
+      opacity: 0.72,
+    });
+
     const beamPositions = new Float32Array(12 * 2 * 3);
     const beamGeo = new THREE.BufferGeometry();
     beamGeo.setAttribute('position', new THREE.BufferAttribute(beamPositions, 3));
@@ -268,6 +280,12 @@ export default function MonolithChamber({ perf }: MonolithChamberProps) {
       transparent: true,
       opacity: 0,
       blending: THREE.AdditiveBlending,
+    });
+
+    const cCageMat = new THREE.MeshBasicMaterial({
+      color: '#FF4D00',
+      wireframe: true,
+      toneMapped: false,
     });
 
     return {
@@ -284,8 +302,12 @@ export default function MonolithChamber({ perf }: MonolithChamberProps) {
       titaniumMat: tMat,
       goldMat: gMat,
       chromeMat: cMat,
+      satPrimaryMat: sPMat,
+      satSecondaryMat: sSMat,
+      satRingMat: sRMat,
       solarBeamGeo: beamGeo,
       solarBeamMat: beamMat,
+      cageMat: cCageMat,
     };
   }, []);
 
@@ -304,8 +326,12 @@ export default function MonolithChamber({ perf }: MonolithChamberProps) {
       titaniumMat.dispose();
       goldMat.dispose();
       chromeMat.dispose();
+      satPrimaryMat.dispose();
+      satSecondaryMat.dispose();
+      satRingMat.dispose();
       solarBeamGeo.dispose();
       solarBeamMat.dispose();
+      cageMat.dispose();
     };
   }, [
     plasmaGeo,
@@ -321,20 +347,52 @@ export default function MonolithChamber({ perf }: MonolithChamberProps) {
     titaniumMat,
     goldMat,
     chromeMat,
+    satPrimaryMat,
+    satSecondaryMat,
+    satRingMat,
     solarBeamGeo,
     solarBeamMat,
+    cageMat,
   ]);
+
+  const scratch = useMemo(
+    () => ({
+      primaryCol: new THREE.Color(),
+      secondaryCol: new THREE.Color(),
+      worldPos: new THREE.Vector3(),
+      vernierRimPt: new THREE.Vector3(),
+    }),
+    []
+  );
 
   useFrame((state, rawDelta) => {
     const dt = Math.min(rawDelta, 0.05);
     const t = state.clock.elapsedTime;
     const p = spatialState.scrollProgress;
     const wire = spatialState.wireframeMode;
+    const theme = THEMES[spatialState.theme];
 
     if (rootRef.current) {
       rootRef.current.visible = p < 0.62;
     }
     if (p >= 0.62) return;
+
+    // Live 3-theme shader & metallic color sync
+    scratch.primaryCol.set(theme.primary);
+    scratch.secondaryCol.set(theme.secondary);
+    plasmaMat.uniforms.uPrimary.value.lerp(scratch.primaryCol, dt * 6);
+    plasmaMat.uniforms.uSecondary.value.lerp(scratch.secondaryCol, dt * 6);
+    vernierMat.uniforms.uPrimary.value.lerp(scratch.primaryCol, dt * 6);
+    vernierMat.uniforms.uSecondary.value.lerp(scratch.secondaryCol, dt * 6);
+    vernierMat.blending = theme.isLight ? THREE.NormalBlending : THREE.AdditiveBlending;
+
+    goldMat.color.lerp(scratch.secondaryCol, dt * 5);
+    satPrimaryMat.color.lerp(scratch.primaryCol, dt * 6);
+    satSecondaryMat.color.lerp(scratch.secondaryCol, dt * 6);
+    satRingMat.color.lerp(scratch.secondaryCol, dt * 6);
+    solarBeamMat.color.lerp(scratch.primaryCol, dt * 6);
+    solarBeamMat.blending = theme.isLight ? THREE.NormalBlending : THREE.AdditiveBlending;
+    cageMat.color.lerp(scratch.primaryCol, dt * 6);
 
     titaniumMat.wireframe = wire;
     goldMat.wireframe = wire;
@@ -344,18 +402,17 @@ export default function MonolithChamber({ perf }: MonolithChamberProps) {
     const dissectFade = 1 - smoothstep(0.42, 0.56, p);
     const dissect = dissectIn * dissectFade;
     const velEnergy = Math.min(1, Math.abs(spatialState.smoothVelocity) * 0.9);
+    coreClickPulse.current = Math.max(0, coreClickPulse.current - dt * 2.4);
 
-    // Update Plasma Singularity & Vernier Ring GLSL uniforms
     plasmaMat.uniforms.uTime.value = t;
     plasmaMat.uniforms.uEnergy.value = THREE.MathUtils.lerp(
       plasmaMat.uniforms.uEnergy.value,
-      0.22 + dissect * 0.65 + velEnergy * 0.55,
+      0.22 + dissect * 0.65 + velEnergy * 0.55 + coreClickPulse.current * 0.9,
       dt * 6
     );
     vernierMat.uniforms.uTime.value = t;
     vernierMat.uniforms.uDissect.value = dissect;
 
-    // Subtle pointer tilt response on the monolith
     const ptrX = spatialState.pointerNdcX * 0.24;
     const ptrY = spatialState.pointerNdcY * 0.18;
 
@@ -374,11 +431,10 @@ export default function MonolithChamber({ perf }: MonolithChamberProps) {
       rootRef.current.scale.setScalar(scaleFade);
     }
 
-    // Core crystal spin & subtle breathing
     if (coreRef.current) {
       coreRef.current.rotation.y = t * 0.35 + p * 4.0;
       coreRef.current.rotation.x = Math.sin(t * 0.45) * 0.28 + dissect * 0.5;
-      coreRef.current.scale.setScalar(1 + dissect * 0.14);
+      coreRef.current.scale.setScalar(1 + dissect * 0.14 + coreClickPulse.current * 0.08);
     }
 
     if (coreCageRef.current) {
@@ -391,19 +447,22 @@ export default function MonolithChamber({ perf }: MonolithChamberProps) {
     if (plasmaRef.current) {
       plasmaRef.current.rotation.y = -t * 0.72;
       plasmaRef.current.rotation.z = t * 0.45;
-      const pulse = 0.94 + Math.sin(t * 2.6) * 0.05 + dissect * 0.22;
+      const pulse = 0.94 + Math.sin(t * 2.6) * 0.05 + dissect * 0.22 + coreClickPulse.current * 0.22;
       plasmaRef.current.scale.setScalar(pulse);
     }
 
-    // Precision Vernier Ring counter-rotation & dissection expansion
     if (vernierRef.current) {
       vernierRef.current.rotation.x = Math.PI * 0.18 + Math.sin(t * 0.3) * 0.12;
       vernierRef.current.rotation.y = Math.cos(t * 0.28) * 0.15;
       vernierRef.current.rotation.z = -t * 0.18 - p * 3.4;
       vernierRef.current.scale.setScalar(1 + dissect * 0.36);
+
+      // Update live 3D anchor for the Vernier Ring SVG leader line
+      scratch.vernierRimPt.set(2.46, 0.25, 0);
+      vernierRef.current.localToWorld(scratch.vernierRimPt);
+      spatialState.dynamicAnchors['vernier-ring'].copy(scratch.vernierRimPt);
     }
 
-    // 3 Concentric Gyroscopic Rings expanding outward during Optical Dissection
     if (ring1Ref.current) {
       ring1Ref.current.rotation.x = t * 0.42 + p * 5.2;
       ring1Ref.current.rotation.y = t * 0.28;
@@ -420,13 +479,14 @@ export default function MonolithChamber({ perf }: MonolithChamberProps) {
       ring3Ref.current.scale.setScalar(1 + dissect * 0.56);
     }
 
-    // 4 Inclined Micro-Satellite Beacons locking & expanding smoothly across Chambers 01-02
+    // 4 Clickable/Hoverable Micro-Satellite Beacons + live SVG leader-line world anchor sync
     SATELLITES.forEach((sat, idx) => {
       const grp = satRefs.current[idx];
       if (!grp) return;
+      satPulses.current[idx] = Math.max(0, satPulses.current[idx] - dt * 2.5);
+
       const orbitAngle = t * sat.speed + sat.phase + dissect * Math.PI * 0.5;
       const r = sat.radius * (1 + dissect * 0.48);
-      // Position inside inclined orbital plane
       const lx = Math.cos(orbitAngle) * r;
       const lz = Math.sin(orbitAngle) * r;
       const cosX = Math.cos(sat.inclinationX);
@@ -441,9 +501,14 @@ export default function MonolithChamber({ perf }: MonolithChamberProps) {
 
       grp.position.set(x2, y2, z1);
       grp.rotation.set(t * 1.4, t * 1.1, idx);
+      grp.scale.setScalar(1 + satPulses.current[idx] * 0.65);
+
+      if (idx === 0 || idx === 1) {
+        grp.getWorldPosition(scratch.worldPos);
+        spatialState.dynamicAnchors[idx === 0 ? 'sat-0' : 'sat-1'].copy(scratch.worldPos);
+      }
     });
 
-    // Update 12 Exploding CAD Components + Glowing #FF4D00 Laser Telemetry Beams
     const beamAttr = solarBeamGeo.attributes.position as THREE.BufferAttribute;
     solarBeamMat.opacity = Math.min(0.94, dissect * 1.15);
 
@@ -464,8 +529,7 @@ export default function MonolithChamber({ perf }: MonolithChamberProps) {
           t * 0.45 * piece.rotAxis.y + i * 0.5,
           t * 0.3 * piece.rotAxis.z
         );
-        const pieceScale = 0.58 + dissect * 0.72;
-        mesh.scale.setScalar(pieceScale);
+        mesh.scale.setScalar(0.58 + dissect * 0.72);
       }
 
       const vIdx = i * 2;
@@ -475,13 +539,40 @@ export default function MonolithChamber({ perf }: MonolithChamberProps) {
     beamAttr.needsUpdate = true;
   });
 
+  const handleSatellitePulse = (idx: number, e: ThreeEvent<PointerEvent | MouseEvent>) => {
+    e.stopPropagation();
+    satPulses.current[idx] = 1.0;
+    soundEngine.playHoverChime(1.0 + idx * 0.14);
+    spatialState.triggerPostPulse(0.6);
+    if (idx === 0 || idx === 1) {
+      spatialState.setSelectedCallout(idx === 0 ? 'sat-0' : 'sat-1');
+    }
+  };
+
   return (
     <group ref={rootRef} position={[0, 0, 0]}>
-      {/* Layer 1: Procedural GLSL Plasma Singularity Sphere pulsing in #FF4D00 & #D4AF37 */}
+      {/* Layer 1: Procedural GLSL Plasma Singularity Sphere */}
       <mesh ref={plasmaRef} geometry={plasmaGeo} material={plasmaMat} />
 
-      {/* Layer 2: Refractive Dispersive Crystal Core (MeshTransmissionMaterial) */}
-      <mesh ref={coreRef}>
+      {/* Layer 2: Refractive Dispersive Crystal Core (Clickable Pulse Shockwave) */}
+      <mesh
+        ref={coreRef}
+        onPointerOver={(e) => {
+          e.stopPropagation();
+          spatialState.cursorLabel = 'INSPECT';
+          soundEngine.playHoverChime(0.95);
+        }}
+        onPointerOut={() => {
+          if (spatialState.cursorLabel === 'INSPECT') spatialState.cursorLabel = null;
+        }}
+        onClick={(e) => {
+          e.stopPropagation();
+          coreClickPulse.current = 1.0;
+          spatialState.triggerPostPulse(0.95);
+          soundEngine.playChamberSweep(0);
+          spatialState.setSelectedCallout('plasma-core');
+        }}
+      >
         <icosahedronGeometry args={[1.32, 1]} />
         <MeshTransmissionMaterial
           resolution={perf.transmissionResolution}
@@ -501,49 +592,49 @@ export default function MonolithChamber({ perf }: MonolithChamberProps) {
         />
       </mesh>
 
-      {/* CAD Wireframe Shell Overlay (Visible when W key / CAD mode is engaged) */}
-      <mesh ref={coreCageRef} visible={false}>
+      {/* CAD Wireframe Shell Overlay */}
+      <mesh ref={coreCageRef} visible={false} material={cageMat}>
         <icosahedronGeometry args={[1.34, 1]} />
-        <meshBasicMaterial color="#FF4D00" wireframe toneMapped={false} />
       </mesh>
 
-      {/* Pre-Warm Animated Laser & Precision Vernier Tick Calibration Ring */}
+      {/* Precision Vernier Tick Calibration Ring */}
       <mesh ref={vernierRef} geometry={vernierGeo} material={vernierMat} />
 
-      {/* Layer 3: Concentric Anodized Titanium & Champagne Gold Gyroscopic Rings */}
+      {/* Concentric Anodized Titanium & Gold Gyroscopic Rings */}
       <mesh ref={ring1Ref} geometry={ring1Geo} material={titaniumMat} />
       <mesh ref={ring2Ref} geometry={ring2Geo} material={goldMat} />
       <mesh ref={ring3Ref} geometry={ring3Geo} material={chromeMat} />
 
-      {/* 4 Inclined Orbital Micro-Satellite Beacons */}
-      {SATELLITES.map((sat, idx) => (
+      {/* 4 Clickable & Hoverable Inclined Micro-Satellite Beacons */}
+      {SATELLITES.map((_, idx) => (
         <group
           key={idx}
           ref={(el) => {
             satRefs.current[idx] = el;
           }}
+          onPointerOver={(e) => {
+            spatialState.cursorLabel = 'INSPECT';
+            handleSatellitePulse(idx, e);
+          }}
+          onPointerOut={() => {
+            if (spatialState.cursorLabel === 'INSPECT') spatialState.cursorLabel = null;
+          }}
+          onClick={(e) => handleSatellitePulse(idx, e)}
         >
-          <mesh>
-            <octahedronGeometry args={[0.11, 0]} />
-            <meshBasicMaterial color={sat.accent} toneMapped={false} />
+          <mesh material={idx % 2 === 0 ? satPrimaryMat : satSecondaryMat}>
+            <octahedronGeometry args={[0.13, 0]} />
           </mesh>
-          <mesh rotation={[Math.PI / 2, 0, 0]}>
-            <torusGeometry args={[0.2, 0.012, 8, 28]} />
-            <meshBasicMaterial color="#D4AF37" transparent opacity={0.7} />
+          <mesh rotation={[Math.PI / 2, 0, 0]} material={satRingMat}>
+            <torusGeometry args={[0.22, 0.014, 8, 28]} />
           </mesh>
         </group>
       ))}
 
-      {/* Layer 4: 12 Exploding CAD Components for Chamber 02 Optical Dissection */}
+      {/* 12 Exploding CAD Components */}
       {cadPieces.map((piece, idx) => {
         const geo =
-          piece.shape === 'fin'
-            ? finGeo
-            : piece.shape === 'prism'
-              ? prismGeo
-              : plateGeo;
-        const mat =
-          idx % 3 === 0 ? titaniumMat : idx % 3 === 1 ? goldMat : chromeMat;
+          piece.shape === 'fin' ? finGeo : piece.shape === 'prism' ? prismGeo : plateGeo;
+        const mat = idx % 3 === 0 ? titaniumMat : idx % 3 === 1 ? goldMat : chromeMat;
 
         return (
           <mesh
@@ -553,11 +644,24 @@ export default function MonolithChamber({ perf }: MonolithChamberProps) {
             }}
             geometry={geo}
             material={mat}
+            onPointerOver={(e) => {
+              e.stopPropagation();
+              spatialState.cursorLabel = 'INSPECT';
+              soundEngine.playHoverChime(1.1 + (idx % 4) * 0.08);
+            }}
+            onPointerOut={() => {
+              if (spatialState.cursorLabel === 'INSPECT') spatialState.cursorLabel = null;
+            }}
+            onClick={(e) => {
+              e.stopPropagation();
+              spatialState.triggerPostPulse(0.5);
+              soundEngine.playClick(true);
+            }}
           />
         );
       })}
 
-      {/* 12 Glowing #FF4D00 Laser Telemetry Beams linking core to dissected CAD pieces */}
+      {/* 12 Glowing Laser Telemetry Beams */}
       <lineSegments ref={beamLineRef} geometry={solarBeamGeo} material={solarBeamMat} />
     </group>
   );

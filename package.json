@@ -1,6 +1,6 @@
 {
   "name": "opek-spatial-monolith",
-  "version": "2.0.0",
+  "version": "3.0.0",
   "private": true,
   "description": "OPEK // SPATIAL MONOLITH — Continuous Full-Viewport 3D Spatial Web Experience in Next.js, React Three Fiber, Three.js, GLSL, Postprocessing, GSAP ScrollTrigger & Lenis",
   "scripts": {

@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame, ThreeEvent } from '@react-three/fiber';
 import * as THREE from 'three';
-import { ARTIFACT_PROJECTS, ArtifactProject, spatialState } from '@/lib/spatialState';
+import { ARTIFACT_PROJECTS, ArtifactProject, spatialState, THEMES } from '@/lib/spatialState';
 import { soundEngine } from '@/lib/soundEngine';
 
 const PORTAL_VERTEX = /* glsl */ `
@@ -41,7 +41,6 @@ const PORTAL_FRAGMENT = /* glsl */ `
 
   void main() {
     vec2 uv = vUv;
-    // Intensified chromatic glass refraction wave when hovered
     float dist = length(uv - vec2(0.5));
     float wave = sin(dist * 24.0 - uTime * 9.0) * exp(-dist * 2.4) * uHover * 0.024;
     vec2 dir = normalize(uv - vec2(0.5) + vec2(0.0001));
@@ -60,20 +59,16 @@ const PORTAL_FRAGMENT = /* glsl */ `
     col += uAccent * fresnel * (0.52 + uHover * 1.15);
     col += vec3(0.96, 0.93, 0.86) * sweep * (0.09 + uHover * 0.28);
 
-    // CAD wireframe overlay
     float gx = step(0.94, fract(uv.x * 12.0));
     float gy = step(0.94, fract(uv.y * 16.0));
     float grid = clamp(gx + gy, 0.0, 1.0);
     col = mix(col, col * 0.45 + uAccent * grid * 1.25, uWireframe * 0.78);
 
-    // Dim unselected sibling slabs subtly for dramatic focus when another portal is hovered
     col *= uDim;
-
     gl_FragColor = vec4(col, mix(0.62, 0.97, uDim));
   }
 `;
 
-// Animated Spinning Edge-Frame Laser Border Shader
 const LASER_FRAME_VERTEX = /* glsl */ `
   varying vec2 vUv;
   void main() {
@@ -90,13 +85,11 @@ const LASER_FRAME_FRAGMENT = /* glsl */ `
   varying vec2 vUv;
 
   void main() {
-    // Only render the razor-thin outer perimeter ring
     float edgeX = max(smoothstep(0.468, 0.485, abs(vUv.x - 0.5)), 0.0);
     float edgeY = max(smoothstep(0.476, 0.490, abs(vUv.y - 0.5)), 0.0);
     float perimeter = clamp(edgeX + edgeY, 0.0, 1.0);
     if (perimeter < 0.05) discard;
 
-    // Spin dual laser tracer pulses smoothly around the frame (accelerates on hover!)
     vec2 c = vUv - vec2(0.5);
     float ang = (atan(c.y, c.x) + 3.14159265) / 6.2831853;
     float speed = 0.25 + uHover * 0.75;
@@ -121,7 +114,11 @@ const COORDINATE_STAMPS = [
   '04 // OPSI-26 · IMPACT-26',
 ];
 
-function createCoordinateStampTexture(stampText: string, indexLabel: string, accent: string): THREE.CanvasTexture {
+function createCoordinateStampTexture(
+  stampText: string,
+  indexLabel: string,
+  accent: string
+): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = 512;
   canvas.height = 112;
@@ -130,7 +127,6 @@ function createCoordinateStampTexture(stampText: string, indexLabel: string, acc
 
   ctx.clearRect(0, 0, 512, 112);
 
-  // Subtle holographic reticle line
   ctx.strokeStyle = accent;
   ctx.globalAlpha = 0.7;
   ctx.lineWidth = 2;
@@ -139,13 +135,11 @@ function createCoordinateStampTexture(stampText: string, indexLabel: string, acc
   ctx.lineTo(498, 92);
   ctx.stroke();
 
-  // Giant architectural index numeral
   ctx.globalAlpha = 1;
   ctx.fillStyle = accent;
   ctx.font = '700 58px monospace';
   ctx.fillText(indexLabel, 14, 72);
 
-  // Coordinate stamp tag
   ctx.fillStyle = '#E8E6E1';
   ctx.font = '600 22px monospace';
   ctx.fillText(stampText, 114, 64);
@@ -156,7 +150,6 @@ function createCoordinateStampTexture(stampText: string, indexLabel: string, acc
   return tex;
 }
 
-/** Generates a crisp high-DPI obsidian & gold architectural glass texture for each 3D slab */
 function createArtifactCardTexture(project: ArtifactProject): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = 768;
@@ -274,9 +267,10 @@ interface PortalSlabProps {
   project: ArtifactProject;
   index: number;
   total: number;
+  didDragRef: React.MutableRefObject<boolean>;
 }
 
-function ArtifactPortalSlab({ project, index, total }: PortalSlabProps) {
+function ArtifactPortalSlab({ project, index, total, didDragRef }: PortalSlabProps) {
   const groupRef = useRef<THREE.Group>(null);
   const bracketsRef = useRef<THREE.Group>(null);
   const hoveredRef = useRef(false);
@@ -290,7 +284,7 @@ function ArtifactPortalSlab({ project, index, total }: PortalSlabProps) {
   const radius = 3.85;
   const normalDir = useMemo(() => new THREE.Vector3(Math.sin(angle), 0, Math.cos(angle)), [angle]);
   const basePos = useMemo(
-    () => new THREE.Vector3(normalDir.x * radius, (index - 1.5) * 0.42, normalDir.z * radius),
+    () => new THREE.Vector3(normalDir.x * radius, (index - 1.5) * 0.36, normalDir.z * radius),
     [normalDir, index]
   );
 
@@ -422,7 +416,6 @@ function ArtifactPortalSlab({ project, index, total }: PortalSlabProps) {
 
     hoverEnergy.current = THREE.MathUtils.lerp(hoverEnergy.current, isSelfHovered ? 1 : 0, dt * 8.5);
     dimEnergy.current = THREE.MathUtils.lerp(dimEnergy.current, isOtherHovered ? 0.36 : 1.0, dt * 7.5);
-    // Pull focused monolith slab forward (+0.62 units along its outward normal) toward camera!
     pullOffset.current = THREE.MathUtils.lerp(pullOffset.current, isSelfHovered ? 0.62 : 0.0, dt * 7.5);
 
     slabMat.uniforms.uTime.value = t;
@@ -438,6 +431,8 @@ function ArtifactPortalSlab({ project, index, total }: PortalSlabProps) {
     laserFrameMat.uniforms.uHover.value = hoverEnergy.current;
     laserFrameMat.uniforms.uDim.value = dimEnergy.current;
 
+    const isLight = THEMES[spatialState.theme].isLight;
+    stampMat.blending = isLight ? THREE.NormalBlending : THREE.AdditiveBlending;
     stampMat.opacity = (0.72 + hoverEnergy.current * 0.28) * dimEnergy.current;
     bracketMat.opacity = (0.65 + hoverEnergy.current * 0.35) * dimEnergy.current;
     frameMat.wireframe = spatialState.wireframeMode;
@@ -459,7 +454,6 @@ function ArtifactPortalSlab({ project, index, total }: PortalSlabProps) {
       groupRef.current.scale.setScalar(1 + hoverEnergy.current * 0.085);
     }
 
-    // Subtle expansion of the 4 laser-etched corner brackets on magnetic hover
     if (bracketsRef.current) {
       bracketsRef.current.scale.setScalar(1 + hoverEnergy.current * 0.055);
     }
@@ -469,7 +463,7 @@ function ArtifactPortalSlab({ project, index, total }: PortalSlabProps) {
     e.stopPropagation();
     hoveredRef.current = true;
     spatialState.setHoveredProject(project.id);
-    document.body.style.cursor = 'pointer';
+    spatialState.cursorLabel = 'OPEN ↗';
     soundEngine.playHoverChime(0.92 + index * 0.11);
   };
 
@@ -479,17 +473,19 @@ function ArtifactPortalSlab({ project, index, total }: PortalSlabProps) {
     if (spatialState.hoveredProjectId === project.id) {
       spatialState.setHoveredProject(null);
     }
-    document.body.style.cursor = 'auto';
+    if (spatialState.cursorLabel === 'OPEN ↗') {
+      spatialState.cursorLabel = null;
+    }
   };
 
   const handleClick = (e: ThreeEvent<MouseEvent>) => {
     e.stopPropagation();
+    if (didDragRef.current) return;
     soundEngine.playClick(true);
     spatialState.triggerPostPulse(0.85);
     spatialState.setSelectedProject(project.id);
   };
 
-  // Corner L-bracket coordinates around the 2.44 x 3.22 frame
   const corners: [number, number, number][] = [
     [-1.34, 1.72, 0],
     [1.34, 1.72, -Math.PI / 2],
@@ -499,16 +495,10 @@ function ArtifactPortalSlab({ project, index, total }: PortalSlabProps) {
 
   return (
     <group ref={groupRef} position={basePos}>
-      {/* Floating 3D Holographic Index Numeral & Coordinate Stamp above Slab */}
       <mesh position={[0, 1.98, 0.06]} geometry={stampGeo} material={stampMat} />
-
-      {/* Anodized Obsidian Frame Backing */}
       <mesh position={[0, 0, -0.05]} geometry={frameGeo} material={frameMat} />
-
-      {/* Spinning Edge-Frame Laser Border Tracer */}
       <mesh position={[0, 0, 0.025]} geometry={laserFrameGeo} material={laserFrameMat} />
 
-      {/* 4 Laser-Etched 3D Corner Reticle Brackets */}
       <group ref={bracketsRef} position={[0, 0, 0.05]}>
         {corners.map(([cx, cy, rotZ], i) => (
           <group key={i} position={[cx, cy, 0]} rotation={[0, 0, rotZ]}>
@@ -522,7 +512,6 @@ function ArtifactPortalSlab({ project, index, total }: PortalSlabProps) {
         ))}
       </group>
 
-      {/* Front Holographic Glass Portal Face */}
       <mesh
         position={[0, 0, 0.01]}
         geometry={slabGeo}
@@ -537,6 +526,14 @@ function ArtifactPortalSlab({ project, index, total }: PortalSlabProps) {
 
 export default function ArtifactsGalleryChamber() {
   const helixRef = useRef<THREE.Group>(null);
+  const currentAngleRef = useRef(0);
+  const didDragRef = useRef(false);
+  const dragStateRef = useRef<{ active: boolean; startX: number; baseDrag: number }>({
+    active: false,
+    startX: 0,
+    baseDrag: 0,
+  });
+
   const haloGeo = useMemo(() => new THREE.TorusGeometry(4.4, 0.022, 12, 120), []);
   const haloMat = useMemo(
     () =>
@@ -548,12 +545,74 @@ export default function ArtifactsGalleryChamber() {
     []
   );
 
+  // Pointer drag-to-rotate directly on the Chamber 04 helix (when not in Inspect Mode)
+  useEffect(() => {
+    const onPointerDown = (e: PointerEvent) => {
+      if (
+        spatialState.activeChamber !== 3 ||
+        spatialState.inspectMode ||
+        spatialState.selectedProjectId ||
+        spatialState.commandPaletteOpen
+      ) {
+        return;
+      }
+      if ((e.target as HTMLElement)?.closest('button, a')) return;
+      dragStateRef.current = {
+        active: true,
+        startX: e.clientX,
+        baseDrag: spatialState.galleryDragAngle,
+      };
+      didDragRef.current = false;
+    };
+
+    const onPointerMove = (e: PointerEvent) => {
+      if (!dragStateRef.current.active) return;
+      const dx = e.clientX - dragStateRef.current.startX;
+      if (Math.abs(dx) > 6) {
+        didDragRef.current = true;
+        spatialState.galleryManualActive = true;
+        spatialState.galleryDragAngle = dragStateRef.current.baseDrag + dx * 0.0065;
+        spatialState.cursorLabel = 'DRAG 360°';
+      }
+    };
+
+    const onPointerUp = () => {
+      if (!dragStateRef.current.active) return;
+      dragStateRef.current.active = false;
+      if (spatialState.cursorLabel === 'DRAG 360°') {
+        spatialState.cursorLabel = null;
+      }
+      // Snap cleanly to the nearest of the 4 monolith slabs after dragging
+      if (didDragRef.current) {
+        const step = Math.PI / 2;
+        const totalTarget = -spatialState.galleryIndex * step + spatialState.galleryDragAngle;
+        const nearestIdx = Math.round(-totalTarget / step);
+        spatialState.setGalleryIndex(nearestIdx, true);
+        soundEngine.playClick(false);
+        window.setTimeout(() => {
+          didDragRef.current = false;
+        }, 60);
+      }
+    };
+
+    window.addEventListener('pointerdown', onPointerDown, { passive: true });
+    window.addEventListener('pointermove', onPointerMove, { passive: true });
+    window.addEventListener('pointerup', onPointerUp, { passive: true });
+    return () => {
+      window.removeEventListener('pointerdown', onPointerDown);
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerup', onPointerUp);
+    };
+  }, []);
+
   useEffect(() => {
     return () => {
       haloGeo.dispose();
       haloMat.dispose();
     };
   }, [haloGeo, haloMat]);
+
+  const themeSecCol = useMemo(() => new THREE.Color(), []);
 
   useFrame((state, rawDelta) => {
     const dt = Math.min(rawDelta, 0.05);
@@ -562,30 +621,52 @@ export default function ArtifactsGalleryChamber() {
     if (helixRef.current) helixRef.current.visible = visible;
     if (!visible) return;
 
-    const localP = THREE.MathUtils.clamp((p - 0.66) / 0.24, 0, 1);
-    const targetRotY = -localP * Math.PI * 1.65 + Math.sin(state.clock.elapsedTime * 0.25) * 0.06;
-    if (helixRef.current) {
-      helixRef.current.rotation.y = THREE.MathUtils.lerp(
-        helixRef.current.rotation.y,
-        targetRotY,
-        dt * 5.5
+    themeSecCol.set(THEMES[spatialState.theme].secondary);
+    haloMat.color.lerp(themeSecCol, dt * 5);
+
+    const step = (Math.PI * 2) / ARTIFACT_PROJECTS.length; // PI / 2 per slab
+    let desiredRotY: number;
+
+    if (spatialState.galleryManualActive || spatialState.hoveredProjectId) {
+      // Shortest-path angular rotation straight to the selected/hovered slab facing front (+Z)
+      const baseTarget = -spatialState.galleryIndex * step + spatialState.galleryDragAngle;
+      // Keep shortest angular wrap around currentAngleRef
+      let diff = baseTarget - currentAngleRef.current;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      desiredRotY = currentAngleRef.current + diff;
+    } else {
+      // Natural smooth scroll progression cycling through slabs 0 -> 3
+      const localP = THREE.MathUtils.clamp((p - 0.68) / 0.2, 0, 1);
+      desiredRotY = -localP * (Math.PI * 1.5) + Math.sin(state.clock.elapsedTime * 0.25) * 0.04;
+      const impliedIdx = Math.min(
+        ARTIFACT_PROJECTS.length - 1,
+        Math.max(0, Math.round(localP * (ARTIFACT_PROJECTS.length - 1)))
       );
+      if (impliedIdx !== spatialState.galleryIndex) {
+        spatialState.galleryIndex = impliedIdx;
+        spatialState.emit('gallery');
+      }
+    }
+
+    currentAngleRef.current = THREE.MathUtils.lerp(currentAngleRef.current, desiredRotY, dt * 6.8);
+    if (helixRef.current) {
+      helixRef.current.rotation.y = currentAngleRef.current;
     }
   });
 
   return (
     <group ref={helixRef} position={[0, -28, -34]}>
-      {/* Architectural Reference Halo Rings */}
       <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, -2.05, 0]} geometry={haloGeo} material={haloMat} />
       <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, 2.25, 0]} geometry={haloGeo} material={haloMat} />
 
-      {/* 4 Interactive 3D Holographic Glass Monolith Portals */}
       {ARTIFACT_PROJECTS.map((project, idx) => (
         <ArtifactPortalSlab
           key={project.id}
           project={project}
           index={idx}
           total={ARTIFACT_PROJECTS.length}
+          didDragRef={didDragRef}
         />
       ))}
     </group>

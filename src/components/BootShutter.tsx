@@ -4,11 +4,13 @@ import { useEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
 import { spatialState } from '@/lib/spatialState';
 
+const SESSION_BOOT_KEY = 'opek_monolith_v3_booted';
+
 const CALIBRATION_STAGES = [
   { atMs: 120, code: '01', label: 'WEBGL2_CORE // ACES_FILMIC' },
   { atMs: 480, code: '02', label: 'PLASMA_SINGULARITY // VERNIER_RIG' },
-  { atMs: 920, code: '03', label: 'IJEN_VOLUMETRIC_GIS // 2386M_ASL' },
-  { atMs: 1380, code: '04', label: 'FPV_SPLINE_BUS // HYPERSPACE_SYNC' },
+  { atMs: 920, code: '03', label: 'IJEN_VOLUMETRIC_GIS // LIVE_METEO' },
+  { atMs: 1380, code: '04', label: 'FPV_SPLINE_BUS // FREE_ORBIT_READY' },
 ];
 
 export default function BootShutter() {
@@ -30,7 +32,12 @@ export default function BootShutter() {
     setProgress(100);
     setStageCount(CALIBRATION_STAGES.length);
 
-    // Trigger subtle luxury bloom burst right as the optical slit reveals the 3D monolith
+    try {
+      window.sessionStorage.setItem(SESSION_BOOT_KEY, '1');
+    } catch {
+      // Ignore storage access restrictions
+    }
+
     spatialState.triggerPostPulse(1.05);
 
     const tl = gsap.timeline({
@@ -49,7 +56,6 @@ export default function BootShutter() {
       });
     }
 
-    // Razor-sharp #FF4D00 horizontal optical slit ignition
     if (slitRef.current) {
       tl.fromTo(
         slitRef.current,
@@ -63,7 +69,6 @@ export default function BootShutter() {
       );
     }
 
-    // Split top & bottom obsidian shutters apart simultaneously
     if (topShutterRef.current && bottomShutterRef.current) {
       tl.to(
         topShutterRef.current,
@@ -78,6 +83,18 @@ export default function BootShutter() {
   };
 
   useEffect(() => {
+    // Session memory: skip 2.0s boot shutter seamlessly on reloads within the same session
+    try {
+      if (window.sessionStorage.getItem(SESSION_BOOT_KEY) === '1') {
+        unlockedRef.current = true;
+        spatialState.markBootComplete();
+        setVisible(false);
+        return;
+      }
+    } catch {
+      // Continue normal boot if sessionStorage is unavailable
+    }
+
     const unsubReady = spatialState.subscribe('webglReady', () => {
       setWebglReady(true);
       if (minTimeDoneRef.current) {
@@ -95,7 +112,6 @@ export default function BootShutter() {
       );
     });
 
-    // ~1.75s calibration before optical slit opens (finishing right around 2.0s total)
     timers.push(
       window.setTimeout(() => {
         minTimeDoneRef.current = true;
@@ -105,7 +121,6 @@ export default function BootShutter() {
       }, 1720)
     );
 
-    // Failsafe unlock at 2.3s even on slow software GPUs
     timers.push(
       window.setTimeout(() => {
         openOpticalSlit();
@@ -136,9 +151,8 @@ export default function BootShutter() {
       }}
       className="fixed inset-0 z-[100] flex items-center justify-center overflow-hidden select-none"
       role="status"
-      aria-label="OPEK Spatial Monolith v2.0 Optical Calibration"
+      aria-label="OPEK Spatial Monolith v3.0 Optical Calibration"
     >
-      {/* Split Obsidian Hardware Shutters */}
       <div
         ref={topShutterRef}
         className="absolute inset-x-0 top-0 h-1/2 bg-[#070709] border-b border-[#FF4D00]/25"
@@ -148,14 +162,12 @@ export default function BootShutter() {
         className="absolute inset-x-0 bottom-0 h-1/2 bg-[#070709] border-t border-[#D4AF37]/15"
       />
 
-      {/* Razor-Sharp #FF4D00 Horizontal Optical Slit Beam */}
       <div
         ref={slitRef}
         style={{ opacity: 0 }}
         className="pointer-events-none absolute inset-x-0 top-1/2 -translate-y-1/2 z-20 h-[2px] bg-gradient-to-r from-transparent via-[#FF4D00] to-transparent shadow-[0_0_28px_#FF4D00,0_0_64px_rgba(255,77,0,0.9)]"
       />
 
-      {/* Center Pre-Entry Calibration Console */}
       <div
         ref={contentRef}
         className="relative z-10 w-[min(90vw,520px)] rounded-2xl border border-[#D4AF37]/25 bg-[#0A0A0E]/95 p-5 sm:p-6 shadow-[0_32px_90px_rgba(0,0,0,0.9)]"
@@ -164,7 +176,7 @@ export default function BootShutter() {
           <div className="flex items-center gap-2.5">
             <span className="h-2.5 w-2.5 rounded-full bg-[#FF4D00] pulse-solar" />
             <span className="font-mono text-[11px] font-bold tracking-[0.22em] text-[#E8E6E1]">
-              [OPEK // MONOLITH v2.0]
+              [OPEK // MONOLITH v3.0]
             </span>
           </div>
           <span className="font-mono text-[10px] tracking-[0.16em] text-[#D4AF37] tabular-nums">

@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { spatialState } from '@/lib/spatialState';
+import { spatialState, THEMES } from '@/lib/spatialState';
 
 const RADAR_VERTEX = /* glsl */ `
   varying vec2 vUv;
@@ -15,6 +15,8 @@ const RADAR_VERTEX = /* glsl */ `
 
 const RADAR_FRAGMENT = /* glsl */ `
   uniform float uTime;
+  uniform vec3 uPrimary;
+  uniform vec3 uSecondary;
   varying vec2 vUv;
 
   void main() {
@@ -22,7 +24,6 @@ const RADAR_FRAGMENT = /* glsl */ `
     float r = length(centered);
     if (r > 1.0) discard;
 
-    // 3 concentric expanding golden & solar-amber radar pulses
     float p1 = smoothstep(0.035, 0.0, abs(r - mod(uTime * 0.28, 1.0)));
     float p2 = smoothstep(0.035, 0.0, abs(r - mod(uTime * 0.28 + 0.33, 1.0)));
     float p3 = smoothstep(0.035, 0.0, abs(r - mod(uTime * 0.28 + 0.66, 1.0)));
@@ -32,14 +33,10 @@ const RADAR_FRAGMENT = /* glsl */ `
       smoothstep(0.012, 0.0, abs(r - 0.64)) * 0.35 +
       smoothstep(0.012, 0.0, abs(r - 0.94)) * 0.45;
 
-    // Subtle crosshair azimuth axes
     float axis = (smoothstep(0.006, 0.0, abs(centered.x)) + smoothstep(0.006, 0.0, abs(centered.y))) * 0.2;
 
-    vec3 solar = vec3(1.0, 0.302, 0.0);
-    vec3 gold = vec3(0.831, 0.686, 0.216);
-
     float waveSum = p1 + p2 + p3;
-    vec3 col = mix(gold, solar, clamp(r, 0.0, 1.0)) * (waveSum * 1.45 + staticRings + axis);
+    vec3 col = mix(uSecondary, uPrimary, clamp(r, 0.0, 1.0)) * (waveSum * 1.45 + staticRings + axis);
     float fade = (1.0 - smoothstep(0.75, 1.0, r));
     float alpha = clamp((waveSum * 0.85 + staticRings + axis) * fade, 0.0, 1.0);
 
@@ -67,6 +64,8 @@ export default function SignalBeaconChamber() {
         side: THREE.DoubleSide,
         uniforms: {
           uTime: { value: 0 },
+          uPrimary: { value: new THREE.Color('#FF4D00') },
+          uSecondary: { value: new THREE.Color('#D4AF37') },
         },
       });
 
@@ -124,14 +123,35 @@ export default function SignalBeaconChamber() {
     };
   }, [radarGeo, radarMat, ring1Geo, ring2Geo, ring3Geo, goldMat, solarMat, pillarGeo, pillarMat]);
 
-  useFrame((state) => {
+  const themeColors = useMemo(
+    () => ({
+      primary: new THREE.Color(),
+      secondary: new THREE.Color(),
+    }),
+    []
+  );
+
+  useFrame((state, rawDelta) => {
     const p = spatialState.scrollProgress;
     const visible = p > 0.74;
     if (rootRef.current) rootRef.current.visible = visible;
     if (!visible) return;
 
+    const dt = Math.min(rawDelta, 0.05);
     const t = state.clock.elapsedTime;
+    const theme = THEMES[spatialState.theme];
+    themeColors.primary.set(theme.primary);
+    themeColors.secondary.set(theme.secondary);
+
     radarMat.uniforms.uTime.value = t;
+    radarMat.uniforms.uPrimary.value.lerp(themeColors.primary, dt * 6);
+    radarMat.uniforms.uSecondary.value.lerp(themeColors.secondary, dt * 6);
+    radarMat.blending = theme.isLight ? THREE.NormalBlending : THREE.AdditiveBlending;
+
+    goldMat.color.lerp(themeColors.secondary, dt * 6);
+    solarMat.color.lerp(themeColors.primary, dt * 6);
+    pillarMat.color.lerp(themeColors.primary, dt * 6);
+    pillarMat.blending = theme.isLight ? THREE.NormalBlending : THREE.AdditiveBlending;
     goldMat.wireframe = spatialState.wireframeMode;
 
     if (ring1Ref.current) {

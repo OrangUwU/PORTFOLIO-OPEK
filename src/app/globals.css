@@ -11,11 +11,62 @@
   --font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
 }
 
-:root {
-  --obsidian: #070709;
-  --chrome: #E8E6E1;
-  --solar: #FF4D00;
-  --gold: #D4AF37;
+/* ============================================================================
+   3-THEME LIVE SHADER & UI PALETTE SYSTEM
+   1. OBSIDIAN GOLD (default)
+   2. BLUE FIRE (Kawah Ijen electric cyan & cobalt)
+   3. ARCTIC TITANIUM (Swiss anodized aluminum hardware light mode)
+   ============================================================================ */
+:root,
+[data-theme="obsidian"] {
+  --theme-bg: #070709;
+  --theme-ink: #E8E6E1;
+  --theme-ink-soft: rgba(232, 230, 225, 0.76);
+  --theme-ink-dim: rgba(232, 230, 225, 0.5);
+  --theme-primary: #FF4D00;
+  --theme-secondary: #D4AF37;
+  --theme-glass-a: rgba(16, 16, 21, 0.8);
+  --theme-glass-b: rgba(7, 7, 10, 0.72);
+  --theme-glass-border: rgba(232, 230, 225, 0.14);
+  --theme-glass-gold-a: rgba(22, 18, 13, 0.84);
+  --theme-glass-gold-b: rgba(8, 8, 11, 0.76);
+  --theme-glass-gold-border: rgba(212, 175, 55, 0.32);
+  --theme-chip-bg: rgba(7, 7, 9, 0.68);
+  --theme-shadow: rgba(0, 0, 0, 0.82);
+}
+
+[data-theme="bluefire"] {
+  --theme-bg: #050911;
+  --theme-ink: #E6F4FA;
+  --theme-ink-soft: rgba(230, 244, 250, 0.78);
+  --theme-ink-dim: rgba(173, 218, 240, 0.55);
+  --theme-primary: #00DFC8;
+  --theme-secondary: #4DA6FF;
+  --theme-glass-a: rgba(8, 17, 30, 0.82);
+  --theme-glass-b: rgba(5, 9, 17, 0.74);
+  --theme-glass-border: rgba(77, 166, 255, 0.24);
+  --theme-glass-gold-a: rgba(7, 22, 34, 0.86);
+  --theme-glass-gold-b: rgba(5, 10, 20, 0.78);
+  --theme-glass-gold-border: rgba(0, 223, 200, 0.36);
+  --theme-chip-bg: rgba(5, 11, 22, 0.72);
+  --theme-shadow: rgba(0, 8, 22, 0.85);
+}
+
+[data-theme="arctic"] {
+  --theme-bg: #ECEBE6;
+  --theme-ink: #111111;
+  --theme-ink-soft: rgba(17, 17, 17, 0.76);
+  --theme-ink-dim: rgba(17, 17, 17, 0.52);
+  --theme-primary: #FF4D00;
+  --theme-secondary: #111111;
+  --theme-glass-a: rgba(246, 245, 240, 0.86);
+  --theme-glass-b: rgba(232, 230, 222, 0.8);
+  --theme-glass-border: rgba(17, 17, 17, 0.16);
+  --theme-glass-gold-a: rgba(252, 251, 248, 0.92);
+  --theme-glass-gold-b: rgba(236, 235, 229, 0.85);
+  --theme-glass-gold-border: rgba(255, 77, 0, 0.38);
+  --theme-chip-bg: rgba(255, 255, 255, 0.74);
+  --theme-shadow: rgba(17, 17, 17, 0.16);
 }
 
 * {
@@ -23,12 +74,13 @@
 }
 
 html {
-  background-color: #070709;
-  color: #E8E6E1;
+  background-color: var(--theme-bg);
+  color: var(--theme-ink);
   font-family: var(--font-space-grotesk), system-ui, -apple-system, sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   touch-action: pan-y;
+  transition: background-color 420ms ease, color 320ms ease;
 }
 
 html.lenis,
@@ -41,39 +93,61 @@ body {
   padding: 0;
   min-height: 100%;
   overflow-x: hidden;
-  background-color: #070709;
-  color: #E8E6E1;
+  background-color: var(--theme-bg);
+  color: var(--theme-ink);
   touch-action: pan-y;
 }
 
-/* Luxury Obsidian Glassmorphic HUD Panel */
+/* Theme-Aware Hardware Glassmorphic Panels */
 .monolith-glass {
-  background: linear-gradient(
-    145deg,
-    rgba(16, 16, 21, 0.78) 0%,
-    rgba(7, 7, 10, 0.68) 100%
-  );
+  background: linear-gradient(145deg, var(--theme-glass-a) 0%, var(--theme-glass-b) 100%);
   backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
-  border: 1px solid rgba(232, 230, 225, 0.12);
+  border: 1px solid var(--theme-glass-border);
+  color: var(--theme-ink);
   box-shadow:
-    0 24px 64px -18px rgba(0, 0, 0, 0.8),
-    inset 0 1px 0 rgba(232, 230, 225, 0.12);
+    0 24px 64px -18px var(--theme-shadow),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  transition: background 320ms ease, border-color 280ms ease, color 280ms ease;
 }
 
 .monolith-glass-gold {
-  background: linear-gradient(
-    145deg,
-    rgba(20, 17, 13, 0.82) 0%,
-    rgba(8, 8, 11, 0.74) 100%
-  );
+  background: linear-gradient(145deg, var(--theme-glass-gold-a) 0%, var(--theme-glass-gold-b) 100%);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
-  border: 1px solid rgba(212, 175, 55, 0.28);
+  border: 1px solid var(--theme-glass-gold-border);
+  color: var(--theme-ink);
   box-shadow:
-    0 28px 72px -18px rgba(0, 0, 0, 0.85),
-    0 0 28px -12px rgba(255, 77, 0, 0.25),
-    inset 0 1px 0 rgba(212, 175, 55, 0.22);
+    0 28px 72px -18px var(--theme-shadow),
+    0 0 28px -14px var(--theme-primary),
+    inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  transition: background 320ms ease, border-color 280ms ease, color 280ms ease;
+}
+
+.theme-chip {
+  background-color: var(--theme-chip-bg);
+  border: 1px solid var(--theme-glass-border);
+  color: var(--theme-ink);
+}
+
+.theme-ink {
+  color: var(--theme-ink);
+}
+
+.theme-ink-soft {
+  color: var(--theme-ink-soft);
+}
+
+.theme-ink-dim {
+  color: var(--theme-ink-dim);
+}
+
+.theme-primary {
+  color: var(--theme-primary);
+}
+
+.theme-secondary {
+  color: var(--theme-secondary);
 }
 
 .spatial-layer {
@@ -85,32 +159,32 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
-/* Subtle custom dark scrollbar for desktop browsers */
+/* Custom hardware scrollbar */
 ::-webkit-scrollbar {
   width: 5px;
 }
 
 ::-webkit-scrollbar-track {
-  background: #070709;
+  background: var(--theme-bg);
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(255, 77, 0, 0.45);
+  background: color-mix(in srgb, var(--theme-primary) 55%, transparent);
   border-radius: 999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #FF4D00;
+  background: var(--theme-primary);
 }
 
 @keyframes pulse-solar {
   0%, 100% {
     opacity: 1;
-    box-shadow: 0 0 10px rgba(255, 77, 0, 0.85);
+    box-shadow: 0 0 10px var(--theme-primary);
   }
   50% {
     opacity: 0.45;
-    box-shadow: 0 0 4px rgba(255, 77, 0, 0.35);
+    box-shadow: 0 0 4px var(--theme-primary);
   }
 }
 
@@ -129,4 +203,15 @@ body {
 
 .float-cue {
   animation: float-cue 2s ease-in-out infinite;
+}
+
+@keyframes arch-dash {
+  to {
+    stroke-dashoffset: -24;
+  }
+}
+
+.arch-flow-line {
+  stroke-dasharray: 6 6;
+  animation: arch-dash 1.2s linear infinite;
 }

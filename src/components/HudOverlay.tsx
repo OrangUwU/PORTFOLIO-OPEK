@@ -1,20 +1,32 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   ArrowDown,
   ArrowUp,
   Award,
+  ChevronLeft,
+  ChevronRight,
+  Command,
   Compass,
+  Droplets,
   ExternalLink,
   Flame,
   Globe,
   Layers,
   MapPin,
+  Navigation,
   Sparkles,
+  Star,
+  Wind,
 } from 'lucide-react';
-import { ARTIFACT_PROJECTS, spatialState } from '@/lib/spatialState';
+import {
+  ARTIFACT_PROJECTS,
+  IjenPresetId,
+  spatialState,
+} from '@/lib/spatialState';
 import { soundEngine } from '@/lib/soundEngine';
+import { useLiveTelemetry } from '@/hooks/useLiveTelemetry';
 import MagneticWrapper from '@/components/MagneticButton';
 
 function GitHubIcon({ className }: { className?: string }) {
@@ -48,7 +60,19 @@ function smoothBand(p: number, enterStart: number, enterEnd: number, exitStart: 
   return 1;
 }
 
+const IJEN_PRESET_BUTTONS: { id: IjenPresetId; label: string }[] = [
+  { id: 'caldera', label: 'CALDERA' },
+  { id: 'crater', label: 'CRATER DIVE' },
+  { id: 'dvrp', label: 'DVRP ROUTE' },
+];
+
 export default function HudOverlay() {
+  const { github, weather } = useLiveTelemetry();
+  const [mobileC2Tab, setMobileC2Tab] = useState<'identity' | 'honors' | 'github'>('identity');
+  const [ijenPreset, setIjenPreset] = useState<IjenPresetId>(spatialState.ijenPreset);
+  const [galleryIndex, setGalleryIndex] = useState(0);
+  const mobileSwipeX = useRef<number | null>(null);
+
   const c1Ref = useRef<HTMLDivElement>(null);
   const c1LeftRef = useRef<HTMLDivElement>(null);
   const c1RightRef = useRef<HTMLDivElement>(null);
@@ -62,6 +86,15 @@ export default function HudOverlay() {
   const c5Ref = useRef<HTMLDivElement>(null);
   const c5TitleRef = useRef<HTMLDivElement>(null);
 
+  useEffect(() => {
+    const u1 = spatialState.subscribe('ijenPreset', () => setIjenPreset(spatialState.ijenPreset));
+    const u2 = spatialState.subscribe('gallery', () => setGalleryIndex(spatialState.galleryIndex));
+    return () => {
+      u1();
+      u2();
+    };
+  }, []);
+
   // Continuous 60-120 FPS 3D perspective + smoothVelocity kinetic skewY via direct DOM refs (zero React re-renders)
   useEffect(() => {
     let rafId = 0;
@@ -71,16 +104,17 @@ export default function HudOverlay() {
       const p = spatialState.scrollProgress;
       const px = spatialState.pointerNdcX;
       const py = spatialState.pointerNdcY;
-      // Subtle GPU kinetic skewY coupled directly to smooth Lenis velocity
       const velSkew = Math.max(-5.5, Math.min(5.5, spatialState.smoothVelocity * 2.8));
       const velShiftY = Math.max(-18, Math.min(18, -spatialState.smoothVelocity * 9.5));
+      // Subtle fade when inspecting 3D freely so sculpture takes absolute center stage
+      const inspectDim = spatialState.inspectMode ? 0.35 : 1.0;
 
-      // CHAMBER 01 (0% -> 20%): Hero Monolith Genesis splitting & orbiting in 3D depth
+      // CHAMBER 01 (0% -> 20%): Hero Monolith Genesis
       if (c1Ref.current) {
-        const alpha = smoothBand(p, -0.05, 0.0, 0.11, 0.21);
+        const alpha = smoothBand(p, -0.05, 0.0, 0.11, 0.21) * inspectDim;
         const split = Math.min(1, p / 0.19);
         c1Ref.current.style.opacity = alpha.toFixed(3);
-        c1Ref.current.style.visibility = alpha > 0.06 ? 'visible' : 'hidden';
+        c1Ref.current.style.visibility = alpha > 0.05 ? 'visible' : 'hidden';
 
         if (c1LeftRef.current) {
           c1LeftRef.current.style.transform = `perspective(1200px) translate3d(${(-split * 124 - px * 14).toFixed(1)}px, ${(-split * 28 + py * 8 + velShiftY).toFixed(1)}px, ${(split * 95).toFixed(1)}px) rotateY(${(split * 24 + px * 6).toFixed(2)}deg) rotateX(${(-py * 4).toFixed(2)}deg) skewY(${velSkew.toFixed(2)}deg)`;
@@ -90,12 +124,12 @@ export default function HudOverlay() {
         }
       }
 
-      // CHAMBER 02 (20% -> 42%): Optical Dissection & Operator Telemetry Glass Panels
+      // CHAMBER 02 (20% -> 42%): Optical Dissection & Operator Telemetry
       if (c2Ref.current) {
-        const alpha = smoothBand(p, 0.17, 0.25, 0.37, 0.44);
+        const alpha = smoothBand(p, 0.17, 0.25, 0.37, 0.44) * inspectDim;
         const local = (p - 0.305) / 0.12;
         c2Ref.current.style.opacity = alpha.toFixed(3);
-        c2Ref.current.style.visibility = alpha > 0.06 ? 'visible' : 'hidden';
+        c2Ref.current.style.visibility = alpha > 0.05 ? 'visible' : 'hidden';
 
         if (c2CardARef.current) {
           c2CardARef.current.style.transform = `perspective(1200px) translate3d(${(-local * 26).toFixed(1)}px, ${(-local * 24 + velShiftY * 0.7).toFixed(1)}px, 0px) rotateY(${(9 + px * 5).toFixed(2)}deg) rotateX(${(-py * 4).toFixed(2)}deg) skewY(${(velSkew * 0.55).toFixed(2)}deg)`;
@@ -105,25 +139,25 @@ export default function HudOverlay() {
         }
       }
 
-      // CHAMBER 03 (42% -> 68%): Mt. Ijen 3D Caldera & Geospatial Twin Telemetry
+      // CHAMBER 03 (42% -> 68%): Mt. Ijen 3D Caldera & Live Weather Telemetry
       if (c3Ref.current) {
         const alpha = smoothBand(p, 0.4, 0.48, 0.63, 0.7);
         const local = (p - 0.55) / 0.14;
         c3Ref.current.style.opacity = alpha.toFixed(3);
-        c3Ref.current.style.visibility = alpha > 0.06 ? 'visible' : 'hidden';
-        c3Ref.current.style.transform = `perspective(1200px) translate3d(${(-px * 12).toFixed(1)}px, ${(-local * 28).toFixed(1)}px, 0px) rotateX(${(3 - py * 4).toFixed(2)}deg) rotateY(${(px * 4).toFixed(2)}deg)`;
+        c3Ref.current.style.visibility = alpha > 0.05 ? 'visible' : 'hidden';
+        c3Ref.current.style.transform = `perspective(1200px) translate3d(${(-px * 12).toFixed(1)}px, ${(-local * 24).toFixed(1)}px, 0px) rotateX(${(3 - py * 4).toFixed(2)}deg) rotateY(${(px * 4).toFixed(2)}deg)`;
         if (c3TitleRef.current) {
           c3TitleRef.current.style.transform = `translate3d(0px, ${velShiftY.toFixed(1)}px, 0px) skewY(${(velSkew * 0.75).toFixed(2)}deg)`;
         }
       }
 
-      // CHAMBER 04 (68% -> 88%): Architectural Artifacts Interactive Portal Bar (keeps center 3D slabs clickable!)
+      // CHAMBER 04 (68% -> 88%): Architectural Artifacts Interactive Portal Bar
       if (c4Ref.current) {
         const alpha = smoothBand(p, 0.66, 0.73, 0.84, 0.9);
         const local = (p - 0.78) / 0.11;
         c4Ref.current.style.opacity = alpha.toFixed(3);
-        c4Ref.current.style.visibility = alpha > 0.06 ? 'visible' : 'hidden';
-        c4Ref.current.style.transform = `perspective(1200px) translate3d(0px, ${(-local * 22).toFixed(1)}px, 0px) rotateX(${(-py * 3).toFixed(2)}deg)`;
+        c4Ref.current.style.visibility = alpha > 0.05 ? 'visible' : 'hidden';
+        c4Ref.current.style.transform = `perspective(1200px) translate3d(0px, ${(-local * 20).toFixed(1)}px, 0px) rotateX(${(-py * 3).toFixed(2)}deg)`;
         if (c4TitleRef.current) {
           c4TitleRef.current.style.transform = `translate3d(0px, ${velShiftY.toFixed(1)}px, 0px) skewY(${(velSkew * 0.85).toFixed(2)}deg)`;
         }
@@ -134,7 +168,7 @@ export default function HudOverlay() {
         const alpha = smoothBand(p, 0.86, 0.92, 1.05, 1.15);
         const enterLift = (1 - alpha) * 44;
         c5Ref.current.style.opacity = alpha.toFixed(3);
-        c5Ref.current.style.visibility = alpha > 0.06 ? 'visible' : 'hidden';
+        c5Ref.current.style.visibility = alpha > 0.05 ? 'visible' : 'hidden';
         c5Ref.current.style.transform = `perspective(1200px) translate3d(0px, ${enterLift.toFixed(1)}px, 0px) rotateX(${((1 - alpha) * 14 - py * 3).toFixed(2)}deg) rotateY(${(px * 4).toFixed(2)}deg)`;
         if (c5TitleRef.current) {
           c5TitleRef.current.style.transform = `translate3d(0px, ${velShiftY.toFixed(1)}px, 0px) skewY(${(velSkew * 0.7).toFixed(2)}deg)`;
@@ -146,6 +180,13 @@ export default function HudOverlay() {
     return () => window.cancelAnimationFrame(rafId);
   }, []);
 
+  const cycleMobileC2Tab = (delta: number) => {
+    const tabs: ('identity' | 'honors' | 'github')[] = ['identity', 'honors', 'github'];
+    const idx = tabs.indexOf(mobileC2Tab);
+    setMobileC2Tab(tabs[(idx + delta + tabs.length) % tabs.length]);
+    soundEngine.playClick(false);
+  };
+
   return (
     <div className="fixed inset-0 z-20 pointer-events-none overflow-hidden select-none">
       {/* =====================================================================
@@ -156,15 +197,15 @@ export default function HudOverlay() {
         className="spatial-layer absolute inset-0 flex flex-col justify-between px-5 sm:px-10 lg:px-14 pt-20 pb-16 sm:pb-12"
       >
         <div ref={c1LeftRef} className="spatial-layer max-w-3xl">
-          <div className="inline-flex items-center gap-2 rounded-full border border-[#D4AF37]/35 bg-[#070709]/65 px-3 py-1 font-mono text-[10px] tracking-[0.22em] text-[#D4AF37] mb-4">
-            <Sparkles className="w-3 h-3 text-[#FF4D00]" />
-            CHAMBER 01 // MONOLITH GENESIS v2.0
+          <div className="inline-flex items-center gap-2 rounded-full monolith-glass px-3 py-1 font-mono text-[10px] tracking-[0.22em] theme-secondary mb-4">
+            <Sparkles className="w-3 h-3 theme-primary" />
+            CHAMBER 01 // MONOLITH GENESIS v3.0
           </div>
-          <h1 className="font-display text-3xl sm:text-5xl lg:text-6xl xl:text-7xl font-bold tracking-[-0.03em] leading-[0.94] text-[#E8E6E1]">
+          <h1 className="font-display text-3xl sm:text-5xl lg:text-6xl xl:text-7xl font-bold tracking-[-0.03em] leading-[0.94] theme-ink">
             ACHMAD
             <br />
             TAUFIQURRACHMAN
-            <span className="text-[#FF4D00]"> // OPEK</span>
+            <span className="theme-primary"> // OPEK</span>
           </h1>
         </div>
 
@@ -173,10 +214,10 @@ export default function HudOverlay() {
           className="spatial-layer flex flex-col sm:flex-row sm:items-end justify-between gap-4"
         >
           <div className="monolith-glass rounded-2xl px-4 py-3 max-w-md">
-            <div className="font-mono text-[10px] font-bold tracking-[0.22em] text-[#FF4D00]">
+            <div className="font-mono text-[10px] font-bold tracking-[0.22em] theme-primary">
               SPATIAL &amp; FULL-STACK ARCHITECT
             </div>
-            <p className="font-mono text-[11px] text-[#E8E6E1]/75 mt-1 leading-relaxed">
+            <p className="font-mono text-[11px] theme-ink-soft mt-1 leading-relaxed">
               WebGL Shader Craft · Real-Time Geospatial Telemetry · Interactive Systems Architecture from Banyuwangi, Indonesia.
             </p>
           </div>
@@ -184,16 +225,17 @@ export default function HudOverlay() {
           <MagneticWrapper strength={0.32} className="pointer-events-auto self-start sm:self-end">
             <button
               type="button"
+              data-cursor="WARP"
               onClick={() => {
                 soundEngine.playClick(true);
                 spatialState.triggerPostPulse(0.85);
                 spatialState.scrollToProgress?.(0.31);
               }}
               onMouseEnter={() => soundEngine.playHoverChime(1.08)}
-              className="inline-flex items-center gap-2.5 rounded-full monolith-glass-gold px-4 py-2.5 font-mono text-[10px] font-bold tracking-[0.2em] text-[#E8E6E1] hover:border-[#FF4D00] transition-colors cursor-pointer"
+              className="inline-flex items-center gap-2.5 rounded-full monolith-glass-gold px-4 py-2.5 font-mono text-[10px] font-bold tracking-[0.2em] theme-ink hover:border-[var(--theme-primary)] transition-colors cursor-pointer"
             >
               <span>SCROLL TO DISSECT</span>
-              <ArrowDown className="w-3.5 h-3.5 text-[#FF4D00] float-cue" />
+              <ArrowDown className="w-3.5 h-3.5 theme-primary float-cue" />
             </button>
           </MagneticWrapper>
         </div>
@@ -201,70 +243,96 @@ export default function HudOverlay() {
 
       {/* =====================================================================
           CHAMBER 02 (20% – 42%): OPTICAL DISSECTION & OPERATOR TELEMETRY
+          - Desktop: Split side-by-side 3D perspective panels framing the exploding Monolith
+          - Mobile (< 768px): Compact tabbed/swipeable bottom sheet keeping 3D explosion clear!
           ===================================================================== */}
       <section
         ref={c2Ref}
         style={{ opacity: 0, visibility: 'hidden' }}
-        className="spatial-layer absolute inset-0 flex items-center justify-center px-4 sm:px-10 lg:px-14 pt-16 pb-16 sm:pb-10"
+        className="spatial-layer absolute inset-0 flex flex-col justify-end md:justify-center items-center px-3.5 sm:px-10 lg:px-14 pt-16 pb-16 sm:pb-10"
       >
-        <div className="w-full max-w-[1380px] grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-8 items-center">
-          {/* Left Floating Glassmorphic Operator Identity Panel */}
+        {/* DESKTOP SPLIT PANELS (>= 768px) */}
+        <div className="hidden md:grid w-full max-w-[1380px] grid-cols-12 gap-6 lg:gap-8 items-center">
+          {/* Left Floating Glassmorphic Operator Identity + Live GitHub Telemetry */}
           <div
             ref={c2CardARef}
-            className="spatial-layer lg:col-span-5 monolith-glass-gold rounded-2xl p-4 sm:p-6 pointer-events-auto"
+            className="spatial-layer col-span-5 monolith-glass-gold rounded-2xl p-5 pointer-events-auto"
           >
-            <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#D4AF37]/20">
-              <span className="font-mono text-[10px] font-bold tracking-[0.2em] text-[#FF4D00]">
+            <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-[var(--theme-glass-border)]">
+              <span className="font-mono text-[10px] font-bold tracking-[0.2em] theme-primary">
                 02 // OPERATOR TELEMETRY
               </span>
-              <span className="font-mono text-[10px] text-[#D4AF37] tabular-nums">
-                16.07.2009
-              </span>
+              <span className="font-mono text-[10px] theme-secondary tabular-nums">16.07.2009</span>
             </div>
 
-            <h2 className="font-display text-xl sm:text-2xl font-bold tracking-tight text-[#E8E6E1] mt-3">
+            <h2 className="font-display text-xl lg:text-2xl font-bold tracking-tight theme-ink mt-2.5">
               Achmad Taufiqur Rachman
-              <span className="block font-mono text-xs text-[#D4AF37] font-semibold mt-1">
+              <span className="block font-mono text-xs theme-secondary font-semibold mt-0.5">
                 TAUFIQ // OPEK
               </span>
             </h2>
 
-            <div className="mt-3 space-y-2 font-mono text-[11px] text-[#E8E6E1]/82">
+            <div className="mt-2.5 space-y-2 font-mono text-[11px] theme-ink-soft">
               <div className="flex items-start gap-2">
-                <MapPin className="w-3.5 h-3.5 text-[#FF4D00] shrink-0 mt-0.5" />
+                <MapPin className="w-3.5 h-3.5 theme-primary shrink-0 mt-0.5" />
                 <span>
                   Born July 16, 2009 · Banyuwangi, East Java{' '}
-                  <span className="text-[#D4AF37]">(-8.2162°, 114.3725°)</span>
+                  <span className="theme-secondary">(-8.2162°, 114.3725°)</span>
                 </span>
               </div>
-              <div className="rounded-xl bg-[#070709]/65 border border-[#E8E6E1]/10 p-3 space-y-1">
-                <div className="text-[10px] font-bold tracking-[0.16em] text-[#D4AF37]">
+              <div className="rounded-xl theme-chip p-2.5 space-y-1">
+                <div className="text-[10px] font-bold tracking-[0.16em] theme-secondary">
                   SMAN 1 GIRI BANYUWANGI
                 </div>
-                <p className="text-[11px] leading-relaxed text-[#E8E6E1]/85">
-                  Class <strong className="text-[#E8E6E1]">XI-2 Saintek (Arcanova)</strong> ·{' '}
-                  <span className="text-[#FF4D00] font-semibold">Rank #1 Grade 10</span> (Semester 1 &amp; 2) · Class Secretary 1
+                <p className="text-[11px] leading-relaxed">
+                  Class <strong className="theme-ink">XI-2 Saintek (Arcanova)</strong> ·{' '}
+                  <span className="theme-primary font-semibold">Rank #1 Grade 10</span> (Sem 1 &amp; 2) · Class Secretary 1
                 </p>
-                <p className="text-[10px] text-[#E8E6E1]/70">
-                  Guest Star Coordinator — <strong className="text-[#E8E6E1]">AVELORA GPGNSS XLI &amp; Dies Natalis ke-53</strong>
+                <p className="text-[10px] theme-ink-dim">
+                  Guest Star Coordinator — <strong className="theme-ink">AVELORA GPGNSS XLI &amp; Dies Natalis ke-53</strong>
                 </p>
               </div>
+
+              {/* Live /api/github Telemetry Strip */}
+              <a
+                href="https://github.com/OrangUwU"
+                target="_blank"
+                rel="noreferrer"
+                data-cursor="OPEN ↗"
+                onClick={() => soundEngine.playClick(true)}
+                className="flex items-center justify-between gap-2 rounded-xl theme-chip hover:border-[var(--theme-primary)] px-3 py-2 transition-colors"
+              >
+                <div className="flex items-center gap-2 min-w-0">
+                  <GitHubIcon className="w-3.5 h-3.5 theme-primary shrink-0" />
+                  <span className="text-[10px] font-bold theme-ink truncate">
+                    @{github?.login || 'OrangUwU'} · {github?.publicRepos ?? '—'} REPOS
+                  </span>
+                </div>
+                <div className="flex items-center gap-2 shrink-0 text-[10px] tabular-nums">
+                  <span className="inline-flex items-center gap-1 theme-secondary font-bold">
+                    <Star className="w-3 h-3" /> {github?.totalStars ?? '—'}
+                  </span>
+                  <span className="text-[9px] theme-primary font-bold">
+                    {github?.topLanguages.slice(0, 2).join(' · ') || 'TS · GLSL'}
+                  </span>
+                </div>
+              </a>
             </div>
           </div>
 
-          <div className="hidden lg:block lg:col-span-2" />
+          <div className="col-span-2" />
 
           {/* Right Floating Glassmorphic Honors & Research Panel */}
           <div
             ref={c2CardBRef}
-            className="spatial-layer lg:col-span-5 monolith-glass rounded-2xl p-4 sm:p-6 pointer-events-auto"
+            className="spatial-layer col-span-5 monolith-glass rounded-2xl p-5 pointer-events-auto"
           >
-            <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#E8E6E1]/12">
-              <span className="inline-flex items-center gap-1.5 font-mono text-[10px] font-bold tracking-[0.2em] text-[#D4AF37]">
-                <Award className="w-3.5 h-3.5 text-[#FF4D00]" />
+            <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-[var(--theme-glass-border)]">
+              <span className="inline-flex items-center gap-1.5 font-mono text-[10px] font-bold tracking-[0.2em] theme-secondary">
+                <Award className="w-3.5 h-3.5 theme-primary" />
                 HONORS &amp; RESEARCH MATRIX
               </span>
-              <span className="font-mono text-[9px] text-[#E8E6E1]/55">12 CAD + 4 SAT</span>
+              <span className="font-mono text-[9px] theme-ink-dim">12 CAD + 4 SAT</span>
             </div>
 
             <div className="mt-3 space-y-2.5 font-mono">
@@ -287,132 +355,302 @@ export default function HudOverlay() {
               ].map((item) => (
                 <div
                   key={item.badge}
-                  className="rounded-xl bg-[#070709]/65 border border-[#E8E6E1]/10 hover:border-[#FF4D00]/50 p-2.5 transition-colors"
+                  className="rounded-xl theme-chip hover:border-[var(--theme-primary)] p-2.5 transition-colors"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-[11px] font-bold text-[#E8E6E1]">{item.title}</span>
-                    <span className="shrink-0 rounded bg-[#FF4D00]/18 border border-[#FF4D00]/40 px-1.5 py-0.5 text-[9px] font-bold text-[#FF4D00]">
+                    <span className="text-[11px] font-bold theme-ink">{item.title}</span>
+                    <span className="shrink-0 rounded bg-[var(--theme-primary)]/18 border border-[var(--theme-primary)]/40 px-1.5 py-0.5 text-[9px] font-bold theme-primary">
                       {item.badge}
                     </span>
                   </div>
-                  <p className="text-[10px] text-[#E8E6E1]/68 mt-0.5">{item.sub}</p>
+                  <p className="text-[10px] theme-ink-dim mt-0.5">{item.sub}</p>
                 </div>
               ))}
             </div>
           </div>
         </div>
+
+        {/* MOBILE PORTRAIT FIX (< 768px): Compact Swipeable/Tabbed Bottom Sheet leaving 3D Explosion Unobstructed */}
+        <div
+          onTouchStart={(e) => {
+            mobileSwipeX.current = e.touches[0]?.clientX ?? null;
+          }}
+          onTouchEnd={(e) => {
+            if (mobileSwipeX.current === null) return;
+            const dx = (e.changedTouches[0]?.clientX ?? mobileSwipeX.current) - mobileSwipeX.current;
+            mobileSwipeX.current = null;
+            if (Math.abs(dx) > 36) cycleMobileC2Tab(dx < 0 ? 1 : -1);
+          }}
+          className="md:hidden w-full max-w-md monolith-glass-gold rounded-2xl p-3.5 pointer-events-auto"
+        >
+          {/* Compact Tab Switcher */}
+          <div className="flex items-center justify-between gap-1 mb-2.5 pb-2 border-b border-[var(--theme-glass-border)]">
+            {(['identity', 'honors', 'github'] as const).map((t) => (
+              <button
+                key={t}
+                type="button"
+                onClick={() => {
+                  soundEngine.playClick(false);
+                  setMobileC2Tab(t);
+                }}
+                className={`flex-1 rounded-full py-1 font-mono text-[9px] font-bold tracking-widest uppercase cursor-pointer transition-colors ${
+                  mobileC2Tab === t ? 'text-[#070709]' : 'theme-ink-dim'
+                }`}
+                style={{
+                  backgroundColor: mobileC2Tab === t ? 'var(--theme-primary)' : 'transparent',
+                }}
+              >
+                {t}
+              </button>
+            ))}
+          </div>
+
+          {mobileC2Tab === 'identity' && (
+            <div className="font-mono text-[10px] space-y-1.5">
+              <div className="font-display text-sm font-bold theme-ink">
+                Achmad Taufiqur Rachman <span className="theme-primary">// OPEK</span>
+              </div>
+              <p className="theme-ink-soft leading-relaxed">
+                Born July 16, 2009 · SMAN 1 Giri Banyuwangi (XI-2 Saintek Arcanova, Rank #1 Grade 10 Sem 1 &amp; 2, Class Secretary 1).
+              </p>
+              <p className="theme-ink-dim text-[9.5px]">
+                Guest Star Coordinator — AVELORA GPGNSS XLI &amp; Dies Natalis ke-53
+              </p>
+            </div>
+          )}
+
+          {mobileC2Tab === 'honors' && (
+            <div className="font-mono text-[10px] space-y-1.5">
+              <div className="flex items-center justify-between">
+                <span className="font-bold theme-ink">OPSI &amp; SMA Jatim 2026</span>
+                <span className="theme-primary font-bold">LEAD RESEARCHER</span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="font-bold theme-ink">IMPACT &amp; IEFC 2026</span>
+                <span className="theme-secondary font-bold">SYS ARCHITECT</span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="font-bold theme-ink">Nat. English Olympiad 2025</span>
+                <span className="theme-primary font-bold">90/100 (#6)</span>
+              </div>
+            </div>
+          )}
+
+          {mobileC2Tab === 'github' && (
+            <div className="font-mono text-[10px] space-y-1.5">
+              <div className="flex items-center justify-between">
+                <span className="inline-flex items-center gap-1.5 font-bold theme-ink">
+                  <GitHubIcon className="w-3.5 h-3.5 theme-primary" />
+                  @{github?.login || 'OrangUwU'}
+                </span>
+                <span className="theme-secondary font-bold">
+                  {github?.publicRepos ?? 18} REPOS · {github?.totalStars ?? 32} ★
+                </span>
+              </div>
+              <div className="theme-ink-soft">
+                Top Stack: {(github?.topLanguages || ['TypeScript', 'GLSL', 'JavaScript']).join(' · ')}
+              </div>
+              <div className="theme-ink-dim text-[9px]">
+                Latest Active: {github?.latestRepo || 'PORTFOLIO-OPEK'} · Swipe tabs ←→
+              </div>
+            </div>
+          )}
+        </div>
       </section>
 
       {/* =====================================================================
-          CHAMBER 03 (42% – 68%): MT. IJEN 3D CALDERA & GEOSPATIAL TWIN
+          CHAMBER 03 (42% – 68%): MT. IJEN 3D CALDERA & LIVE WEATHER + PRESETS
           ===================================================================== */}
       <section
         ref={c3Ref}
         style={{ opacity: 0, visibility: 'hidden' }}
-        className="spatial-layer absolute inset-0 flex flex-col justify-between px-5 sm:px-10 lg:px-14 pt-20 pb-20 sm:pb-12"
+        className="spatial-layer absolute inset-0 flex flex-col justify-between px-4 sm:px-10 lg:px-14 pt-20 pb-20 sm:pb-10"
       >
-        <div ref={c3TitleRef} className="max-w-xl monolith-glass rounded-2xl p-4 sm:p-5 will-change-transform">
-          <div className="flex items-center gap-2 font-mono text-[10px] font-bold tracking-[0.2em] text-[#00DFC8]">
-            <Compass className="w-3.5 h-3.5 text-[#FF4D00]" />
-            03 // MT. IJEN VOLUMETRIC CALDERA &amp; SONAR TWIN
+        <div
+          ref={c3TitleRef}
+          className="max-w-lg monolith-glass rounded-2xl p-3.5 sm:p-4 will-change-transform"
+        >
+          <div className="flex items-center justify-between gap-2 font-mono text-[10px] font-bold tracking-[0.18em]">
+            <span className="inline-flex items-center gap-1.5 theme-primary">
+              <Compass className="w-3.5 h-3.5" />
+              03 // MT. IJEN CALDERA TWIN
+            </span>
+            <span className="theme-secondary tabular-nums">
+              {weather ? `${weather.ijen.tempC}°C · ${weather.ijen.condition}` : '2,386M ASL'}
+            </span>
           </div>
-          <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#E8E6E1] mt-1.5">
+          <h2 className="font-display text-xl sm:text-2xl font-bold theme-ink mt-1">
             Kawah Ijen Elevation Twin
-            <span className="text-[#D4AF37]"> · 2,386m ASL</span>
+            <span className="theme-secondary"> · 2,386m ASL</span>
           </h2>
-          <p className="font-mono text-[11px] text-[#E8E6E1]/78 mt-2 leading-relaxed">
-            Volumetric sulfur vapor plume, live 3D radar contour sweep, and active telemetry packets routing <strong className="text-[#FF4D00]">IJEN-CARE</strong> mobility &amp; <strong className="text-[#D4AF37]">Smart-Node Logistics</strong> DVRP fleets.
+          <p className="hidden sm:block font-mono text-[10.5px] theme-ink-soft mt-1 leading-relaxed">
+            Click any 3D caldera pin or switch camera presets below to inspect <strong className="theme-primary">IJEN-CARE</strong> &amp; <strong className="theme-secondary">Smart-Node DVRP</strong> telemetry.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div className="flex flex-wrap gap-2 font-mono text-[10px]">
-            <div className="monolith-glass rounded-xl px-3.5 py-2 flex items-center gap-2">
-              <Flame className="w-3.5 h-3.5 text-[#FF4D00]" />
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2.5">
+          {/* Live Open-Meteo Telemetry Badges */}
+          <div className="flex flex-wrap gap-1.5 font-mono text-[9.5px] sm:text-[10px]">
+            <div className="monolith-glass rounded-xl px-3 py-1.5 flex items-center gap-1.5">
+              <Flame className="w-3.5 h-3.5 theme-primary" />
               <span>
-                CRATER LAKE <strong className="text-[#00DFC8]">pH 0.28</strong>
+                LAKE <strong className="theme-secondary">pH 0.28</strong>
               </span>
             </div>
-            <div className="monolith-glass rounded-xl px-3.5 py-2 flex items-center gap-2">
-              <span className="h-2 w-2 rounded-full bg-[#FF4D00]" />
-              <span>IJEN-CARE PACKET STREAM</span>
-            </div>
-            <MagneticWrapper strength={0.25} className="pointer-events-auto">
-              <a
-                href="https://waste.ijencare.my.id"
-                target="_blank"
-                rel="noreferrer"
-                onClick={() => soundEngine.playClick(true)}
-                onMouseEnter={() => soundEngine.playHoverChime(1.15)}
-                className="monolith-glass-gold rounded-xl px-3.5 py-2 flex items-center gap-2 hover:border-[#FF4D00] transition-colors"
-              >
-                <span className="h-2 w-2 rounded-full bg-[#D4AF37]" />
-                <span className="text-[#D4AF37] font-bold">waste.ijencare.my.id</span>
-                <ExternalLink className="w-3 h-3 text-[#FF4D00]" />
-              </a>
-            </MagneticWrapper>
+            {weather && (
+              <>
+                <div className="monolith-glass rounded-xl px-3 py-1.5 flex items-center gap-1.5 tabular-nums">
+                  <Wind className="w-3.5 h-3.5 theme-primary" />
+                  <span>{weather.ijen.windKmh} km/h</span>
+                </div>
+                <div className="hidden sm:flex monolith-glass rounded-xl px-3 py-1.5 items-center gap-1.5 tabular-nums">
+                  <Droplets className="w-3.5 h-3.5 theme-secondary" />
+                  <span>RH {weather.ijen.humidityPct}%</span>
+                </div>
+              </>
+            )}
+            <a
+              href="https://waste.ijencare.my.id"
+              target="_blank"
+              rel="noreferrer"
+              data-cursor="OPEN ↗"
+              onClick={() => soundEngine.playClick(true)}
+              className="pointer-events-auto monolith-glass-gold rounded-xl px-3 py-1.5 flex items-center gap-1.5 hover:border-[var(--theme-primary)] transition-colors"
+            >
+              <span className="theme-secondary font-bold">waste.ijencare.my.id</span>
+              <ExternalLink className="w-3 h-3 theme-primary" />
+            </a>
+          </div>
+
+          {/* Quick Camera Fly-To Presets (CALDERA / CRATER DIVE / DVRP ROUTE) */}
+          <div className="pointer-events-auto flex items-center gap-1.5">
+            {IJEN_PRESET_BUTTONS.map((btn) => {
+              const active = ijenPreset === btn.id;
+              return (
+                <button
+                  key={btn.id}
+                  type="button"
+                  data-cursor="WARP"
+                  onClick={() => {
+                    soundEngine.playClick(true);
+                    spatialState.setIjenPreset(btn.id);
+                  }}
+                  className={`rounded-full px-3 py-1.5 inline-flex items-center gap-1 font-mono text-[9.5px] font-bold tracking-wider transition-all cursor-pointer ${
+                    active ? 'text-[#070709]' : 'monolith-glass theme-ink-soft hover:theme-primary'
+                  }`}
+                  style={{
+                    backgroundColor: active ? 'var(--theme-primary)' : undefined,
+                  }}
+                >
+                  <Navigation className="w-3 h-3" />
+                  {btn.label}
+                </button>
+              );
+            })}
           </div>
         </div>
       </section>
 
       {/* =====================================================================
-          CHAMBER 04 (68% – 88%): ARCHITECTURAL ARTIFACTS GALLERY
+          CHAMBER 04 (68% – 88%): ARCHITECTURAL ARTIFACTS GALLERY + PREV/NEXT + DRAG
           ===================================================================== */}
       <section
         ref={c4Ref}
         style={{ opacity: 0, visibility: 'hidden' }}
-        className="spatial-layer absolute inset-0 flex flex-col justify-between px-5 sm:px-10 lg:px-14 pt-20 pb-20 sm:pb-10"
+        className="spatial-layer absolute inset-0 flex flex-col justify-between px-4 sm:px-10 lg:px-14 pt-20 pb-20 sm:pb-10"
       >
-        <div ref={c4TitleRef} className="max-w-lg will-change-transform">
-          <div className="inline-flex items-center gap-2 rounded-full monolith-glass px-3 py-1 font-mono text-[10px] font-bold tracking-[0.2em] text-[#D4AF37]">
-            <Layers className="w-3.5 h-3.5 text-[#FF4D00]" />
-            04 // ARCHITECTURAL ARTIFACTS GALLERY
+        <div ref={c4TitleRef} className="flex flex-wrap items-start justify-between gap-3 will-change-transform">
+          <div className="max-w-lg">
+            <div className="inline-flex items-center gap-2 rounded-full monolith-glass px-3 py-1 font-mono text-[10px] font-bold tracking-[0.2em] theme-secondary">
+              <Layers className="w-3.5 h-3.5 theme-primary" />
+              04 // ARCHITECTURAL ARTIFACTS GALLERY
+            </div>
+            <h2 className="font-display text-2xl sm:text-4xl font-bold theme-ink mt-2">
+              Holographic Project Portals
+            </h2>
+            <p className="font-mono text-[11px] theme-ink-soft mt-1">
+              Drag horizontally to spin the 3D helix, hover a portal to bring it forward, or click to inspect its architecture.
+            </p>
           </div>
-          <h2 className="font-display text-2xl sm:text-4xl font-bold text-[#E8E6E1] mt-2">
-            Holographic Project Portals
-          </h2>
-          <p className="font-mono text-[11px] text-[#E8E6E1]/72 mt-1">
-            Hover any 3D glass monolith slab to lock magnetic focus &amp; laser edge framing — click to inspect dossier.
-          </p>
+
+          {/* Manual Prev / Next Helix Carousel Controls */}
+          <div className="pointer-events-auto flex items-center gap-1.5 monolith-glass rounded-full p-1">
+            <button
+              type="button"
+              data-cursor="PREV"
+              onClick={() => {
+                soundEngine.playClick(false);
+                spatialState.stepGallery(-1);
+              }}
+              aria-label="Previous 3D Artifact"
+              className="w-8 h-8 rounded-full theme-chip hover:border-[var(--theme-primary)] flex items-center justify-center theme-ink cursor-pointer"
+            >
+              <ChevronLeft className="w-4 h-4" />
+            </button>
+            <span className="font-mono text-[10px] font-bold tracking-widest px-2 theme-secondary tabular-nums">
+              0{galleryIndex + 1} / 0{ARTIFACT_PROJECTS.length}
+            </span>
+            <button
+              type="button"
+              data-cursor="NEXT"
+              onClick={() => {
+                soundEngine.playClick(false);
+                spatialState.stepGallery(1);
+              }}
+              aria-label="Next 3D Artifact"
+              className="w-8 h-8 rounded-full theme-chip hover:border-[var(--theme-primary)] flex items-center justify-center theme-ink cursor-pointer"
+            >
+              <ChevronRight className="w-4 h-4" />
+            </button>
+          </div>
         </div>
 
-        {/* Magnetic Interactive 4-Portal Quick Selector Dock */}
+        {/* Magnetic Interactive 4-Portal Selector Dock (Hover rotates slab cleanly to the front!) */}
         <div className="pointer-events-auto grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3 max-w-4xl">
-          {ARTIFACT_PROJECTS.map((proj, idx) => (
-            <MagneticWrapper key={proj.id} strength={0.2}>
-              <button
-                type="button"
-                onMouseEnter={() => {
-                  spatialState.setHoveredProject(proj.id);
-                  soundEngine.playHoverChime(0.92 + idx * 0.11);
-                }}
-                onMouseLeave={() => {
-                  if (spatialState.hoveredProjectId === proj.id) {
-                    spatialState.setHoveredProject(null);
-                  }
-                }}
-                onClick={() => {
-                  soundEngine.playClick(true);
-                  spatialState.triggerPostPulse(0.85);
-                  spatialState.setSelectedProject(proj.id);
-                }}
-                className="group w-full monolith-glass hover:border-[#FF4D00]/85 rounded-xl p-3 text-left transition-all cursor-pointer"
-              >
-                <div className="flex items-center justify-between gap-2 font-mono text-[9px] font-bold tracking-[0.16em]">
-                  <span style={{ color: proj.accent }}>{proj.code.split(' / ')[0]}</span>
-                  <span className="text-[#E8E6E1]/45 group-hover:text-[#FF4D00] transition-colors">
-                    OPEN →
-                  </span>
-                </div>
-                <div className="font-display text-xs sm:text-sm font-bold text-[#E8E6E1] mt-1 truncate">
-                  {proj.shortTitle}
-                </div>
-                <div className="font-mono text-[9px] text-[#E8E6E1]/60 truncate mt-0.5">
-                  {proj.category}
-                </div>
-              </button>
-            </MagneticWrapper>
-          ))}
+          {ARTIFACT_PROJECTS.map((proj, idx) => {
+            const active = idx === galleryIndex;
+            return (
+              <MagneticWrapper key={proj.id} strength={0.2}>
+                <button
+                  type="button"
+                  data-cursor="OPEN ↗"
+                  onMouseEnter={() => {
+                    spatialState.setHoveredProject(proj.id);
+                    soundEngine.playHoverChime(0.92 + idx * 0.11);
+                  }}
+                  onMouseLeave={() => {
+                    if (spatialState.hoveredProjectId === proj.id) {
+                      spatialState.setHoveredProject(null);
+                    }
+                  }}
+                  onClick={() => {
+                    soundEngine.playClick(true);
+                    spatialState.triggerPostPulse(0.85);
+                    spatialState.setGalleryIndex(idx, true);
+                    spatialState.setSelectedProject(proj.id);
+                  }}
+                  className={`group w-full rounded-xl p-3 text-left transition-all cursor-pointer ${
+                    active
+                      ? 'monolith-glass-gold border-[var(--theme-primary)]'
+                      : 'monolith-glass hover:border-[var(--theme-primary)]'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2 font-mono text-[9px] font-bold tracking-[0.16em]">
+                    <span style={{ color: proj.accent }}>{proj.code.split(' / ')[0]}</span>
+                    <span className="theme-ink-dim group-hover:theme-primary transition-colors">
+                      {active ? 'ACTIVE →' : 'OPEN →'}
+                    </span>
+                  </div>
+                  <div className="font-display text-xs sm:text-sm font-bold theme-ink mt-1 truncate">
+                    {proj.shortTitle}
+                  </div>
+                  <div className="font-mono text-[9px] theme-ink-dim truncate mt-0.5">
+                    {proj.category}
+                  </div>
+                </button>
+              </MagneticWrapper>
+            );
+          })}
         </div>
       </section>
 
@@ -425,14 +663,17 @@ export default function HudOverlay() {
         className="spatial-layer absolute inset-0 flex flex-col items-center justify-between px-5 sm:px-10 pt-24 pb-20 sm:pb-12 text-center"
       >
         <div ref={c5TitleRef} className="max-w-2xl will-change-transform">
-          <div className="inline-flex items-center gap-2 rounded-full monolith-glass-gold px-3.5 py-1 font-mono text-[10px] font-bold tracking-[0.22em] text-[#D4AF37]">
-            <span className="h-2 w-2 rounded-full bg-[#FF4D00] pulse-solar" />
+          <div className="inline-flex items-center gap-2 rounded-full monolith-glass-gold px-3.5 py-1 font-mono text-[10px] font-bold tracking-[0.22em] theme-secondary">
+            <span
+              className="h-2 w-2 rounded-full pulse-solar"
+              style={{ backgroundColor: 'var(--theme-primary)' }}
+            />
             05 // TRANSMISSION &amp; SIGNAL BEACON
           </div>
-          <h2 className="font-display text-3xl sm:text-5xl lg:text-6xl font-bold tracking-tight text-[#E8E6E1] mt-3">
+          <h2 className="font-display text-3xl sm:text-5xl lg:text-6xl font-bold tracking-tight theme-ink mt-3">
             Initiate Direct Signal
           </h2>
-          <p className="font-mono text-xs text-[#E8E6E1]/75 mt-2 max-w-lg mx-auto leading-relaxed">
+          <p className="font-mono text-xs theme-ink-soft mt-2 max-w-lg mx-auto leading-relaxed">
             Banyuwangi, East Java · Open for spatial web engineering, geospatial systems, research collaborations &amp; creative technology commissions.
           </p>
         </div>
@@ -444,18 +685,19 @@ export default function HudOverlay() {
                 href="https://github.com/OrangUwU"
                 target="_blank"
                 rel="noreferrer"
+                data-cursor="OPEN ↗"
                 onMouseEnter={() => soundEngine.playHoverChime(1.0)}
                 onClick={() => soundEngine.playClick(true)}
-                className="monolith-glass-gold hover:border-[#FF4D00] rounded-2xl px-4 py-3.5 flex items-center justify-between gap-2 transition-all group"
+                className="monolith-glass-gold hover:border-[var(--theme-primary)] rounded-2xl px-4 py-3.5 flex items-center justify-between gap-2 transition-all group"
               >
                 <div className="flex items-center gap-2.5 text-left">
-                  <GitHubIcon className="w-4 h-4 text-[#FF4D00] shrink-0" />
+                  <GitHubIcon className="w-4 h-4 theme-primary shrink-0" />
                   <div>
-                    <div className="font-mono text-[9px] text-[#D4AF37] tracking-widest">GITHUB</div>
-                    <div className="font-display text-sm font-bold text-[#E8E6E1]">@OrangUwU</div>
+                    <div className="font-mono text-[9px] theme-secondary tracking-widest">GITHUB</div>
+                    <div className="font-display text-sm font-bold theme-ink">@OrangUwU</div>
                   </div>
                 </div>
-                <ExternalLink className="w-3.5 h-3.5 text-[#E8E6E1]/50 group-hover:text-[#FF4D00]" />
+                <ExternalLink className="w-3.5 h-3.5 theme-ink-dim group-hover:theme-primary" />
               </a>
             </MagneticWrapper>
 
@@ -464,18 +706,19 @@ export default function HudOverlay() {
                 href="https://instagram.com/okayopek"
                 target="_blank"
                 rel="noreferrer"
+                data-cursor="OPEN ↗"
                 onMouseEnter={() => soundEngine.playHoverChime(1.12)}
                 onClick={() => soundEngine.playClick(true)}
-                className="monolith-glass-gold hover:border-[#FF4D00] rounded-2xl px-4 py-3.5 flex items-center justify-between gap-2 transition-all group"
+                className="monolith-glass-gold hover:border-[var(--theme-primary)] rounded-2xl px-4 py-3.5 flex items-center justify-between gap-2 transition-all group"
               >
                 <div className="flex items-center gap-2.5 text-left">
-                  <InstagramIcon className="w-4 h-4 text-[#D4AF37] shrink-0" />
+                  <InstagramIcon className="w-4 h-4 theme-secondary shrink-0" />
                   <div>
-                    <div className="font-mono text-[9px] text-[#D4AF37] tracking-widest">INSTAGRAM</div>
-                    <div className="font-display text-sm font-bold text-[#E8E6E1]">@okayopek</div>
+                    <div className="font-mono text-[9px] theme-secondary tracking-widest">INSTAGRAM</div>
+                    <div className="font-display text-sm font-bold theme-ink">@okayopek</div>
                   </div>
                 </div>
-                <ExternalLink className="w-3.5 h-3.5 text-[#E8E6E1]/50 group-hover:text-[#FF4D00]" />
+                <ExternalLink className="w-3.5 h-3.5 theme-ink-dim group-hover:theme-primary" />
               </a>
             </MagneticWrapper>
 
@@ -484,37 +727,57 @@ export default function HudOverlay() {
                 href="https://portfolioopek.vercel.app"
                 target="_blank"
                 rel="noreferrer"
+                data-cursor="OPEN ↗"
                 onMouseEnter={() => soundEngine.playHoverChime(1.24)}
                 onClick={() => soundEngine.playClick(true)}
-                className="monolith-glass-gold hover:border-[#FF4D00] rounded-2xl px-4 py-3.5 flex items-center justify-between gap-2 transition-all group"
+                className="monolith-glass-gold hover:border-[var(--theme-primary)] rounded-2xl px-4 py-3.5 flex items-center justify-between gap-2 transition-all group"
               >
                 <div className="flex items-center gap-2.5 text-left">
-                  <Globe className="w-4 h-4 text-[#E8E6E1] shrink-0" />
+                  <Globe className="w-4 h-4 theme-ink shrink-0" />
                   <div>
-                    <div className="font-mono text-[9px] text-[#D4AF37] tracking-widest">PORTFOLIO</div>
-                    <div className="font-display text-xs font-bold text-[#E8E6E1]">portfolioopek.vercel.app</div>
+                    <div className="font-mono text-[9px] theme-secondary tracking-widest">PORTFOLIO</div>
+                    <div className="font-display text-xs font-bold theme-ink">portfolioopek.vercel.app</div>
                   </div>
                 </div>
-                <ExternalLink className="w-3.5 h-3.5 text-[#E8E6E1]/50 group-hover:text-[#FF4D00]" />
+                <ExternalLink className="w-3.5 h-3.5 theme-ink-dim group-hover:theme-primary" />
               </a>
             </MagneticWrapper>
           </div>
 
-          <MagneticWrapper strength={0.34}>
-            <button
-              type="button"
-              onClick={() => {
-                soundEngine.playChamberSweep(0);
-                spatialState.triggerPostPulse(1.0);
-                spatialState.scrollToProgress?.(0);
-              }}
-              onMouseEnter={() => soundEngine.playHoverChime(1.35)}
-              className="mt-1 inline-flex items-center gap-2 rounded-full bg-[#FF4D00] hover:bg-[#ff5e18] text-[#070709] px-5 py-2.5 font-mono text-[11px] font-bold tracking-[0.2em] shadow-[0_0_28px_rgba(255,77,0,0.45)] transition-all cursor-pointer"
-            >
-              <ArrowUp className="w-3.5 h-3.5" />
-              [REPLAY ORBIT ↑]
-            </button>
-          </MagneticWrapper>
+          <div className="flex flex-wrap items-center justify-center gap-2.5 mt-1">
+            <MagneticWrapper strength={0.32}>
+              <button
+                type="button"
+                data-cursor="WARP"
+                onClick={() => {
+                  soundEngine.playChamberSweep(0);
+                  spatialState.triggerPostPulse(1.0);
+                  spatialState.scrollToProgress?.(0);
+                }}
+                onMouseEnter={() => soundEngine.playHoverChime(1.35)}
+                className="inline-flex items-center gap-2 rounded-full text-[#070709] px-5 py-2.5 font-mono text-[11px] font-bold tracking-[0.2em] shadow-[0_0_28px_rgba(255,77,0,0.4)] transition-all cursor-pointer"
+                style={{ backgroundColor: 'var(--theme-primary)' }}
+              >
+                <ArrowUp className="w-3.5 h-3.5" />
+                [REPLAY ORBIT ↑]
+              </button>
+            </MagneticWrapper>
+
+            <MagneticWrapper strength={0.26}>
+              <button
+                type="button"
+                data-cursor="CMD+K"
+                onClick={() => {
+                  soundEngine.playClick(true);
+                  spatialState.setCommandPaletteOpen(true);
+                }}
+                className="inline-flex items-center gap-2 rounded-full monolith-glass px-4 py-2.5 font-mono text-[11px] font-bold tracking-[0.16em] theme-ink hover:border-[var(--theme-primary)] transition-colors cursor-pointer"
+              >
+                <Command className="w-3.5 h-3.5 theme-primary" />
+                COMMAND PALETTE
+              </button>
+            </MagneticWrapper>
+          </div>
         </div>
       </section>
     </div>

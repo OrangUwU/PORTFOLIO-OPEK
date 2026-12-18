@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { PerformanceTier } from '@/hooks/usePerformanceTier';
-import { spatialState } from '@/lib/spatialState';
+import { spatialState, THEMES } from '@/lib/spatialState';
 
 const RIBBON_SEGMENTS = 28;
 const CURVE_SAMPLES = 44;
@@ -20,25 +20,22 @@ const RIBBON_VERTEX_SHADER = /* glsl */ `
 const RIBBON_FRAGMENT_SHADER = /* glsl */ `
   uniform float uEnergy;
   uniform float uTime;
+  uniform vec3 uPrimary;
+  uniform vec3 uSecondary;
   varying vec2 vUv;
 
   void main() {
-    // vUv.x: 0 = head, 1 = tail; vUv.y: 0..1 across width
     float along = 1.0 - vUv.x;
     float edgeSoft = 1.0 - abs(vUv.y * 2.0 - 1.0);
     float core = pow(edgeSoft, 1.85);
     float pulse = 0.85 + 0.15 * sin(vUv.x * 16.0 - uTime * 9.0);
 
-    vec3 solar = vec3(1.0, 0.302, 0.0);     // #FF4D00
-    vec3 gold = vec3(0.831, 0.686, 0.216);  // #D4AF37
-    vec3 hotCore = vec3(1.0, 0.88, 0.68);
+    vec3 hotCore = vec3(1.0, 0.92, 0.8);
+    vec3 col = mix(uSecondary, uPrimary, smoothstep(0.15, 0.88, along));
+    col = mix(col, hotCore, pow(edgeSoft, 4.0) * smoothstep(0.55, 1.0, along) * 0.55);
 
-    vec3 col = mix(gold, solar, smoothstep(0.15, 0.88, along));
-    col = mix(col, hotCore, pow(edgeSoft, 4.0) * smoothstep(0.55, 1.0, along) * 0.65);
-
-    // Push luminance > 0.9 at head so high-threshold Bloom catches the ribbon silkily
     float alpha = pow(along, 1.4) * core * (0.28 + uEnergy * 0.95) * pulse;
-    gl_FragColor = vec4(col * (1.25 + uEnergy * 1.15), clamp(alpha, 0.0, 1.0));
+    gl_FragColor = vec4(col * (1.2 + uEnergy * 1.1), clamp(alpha, 0.0, 1.0));
   }
 `;
 
@@ -130,6 +127,8 @@ export default function CursorRibbonTrail({ perf }: CursorRibbonTrailProps) {
       uniforms: {
         uEnergy: { value: 0.25 },
         uTime: { value: 0 },
+        uPrimary: { value: new THREE.Color('#FF4D00') },
+        uSecondary: { value: new THREE.Color('#D4AF37') },
       },
     });
 
@@ -179,24 +178,34 @@ export default function CursorRibbonTrail({ perf }: CursorRibbonTrailProps) {
     return { particleGeo: geo, particleMat: mat, particles: list };
   }, [perf.particleCount]);
 
-  // Set per-instance luxury obsidian / champagne gold / solar amber colors once
+  // Set per-instance luxury colors reactive to the active 3-palette theme
   useEffect(() => {
-    const mesh = instancedRef.current;
-    if (!mesh) return;
-    const color = new THREE.Color();
-    for (let i = 0; i < particles.length; i++) {
-      const r = i % 10;
-      if (r === 0 || r === 1) {
-        color.set('#FF4D00');
-      } else if (r === 2 || r === 3 || r === 4) {
-        color.set('#D4AF37');
-      } else {
-        color.set('#CFCBC2');
+    const paint = () => {
+      const mesh = instancedRef.current;
+      if (!mesh) return;
+      const theme = THEMES[spatialState.theme];
+      ribbonMat.uniforms.uPrimary.value.set(theme.primary);
+      ribbonMat.uniforms.uSecondary.value.set(theme.secondary);
+      ribbonMat.blending = theme.isLight ? THREE.NormalBlending : THREE.AdditiveBlending;
+
+      const color = new THREE.Color();
+      for (let i = 0; i < particles.length; i++) {
+        const r = i % 10;
+        if (r === 0 || r === 1) {
+          color.set(theme.primary);
+        } else if (r === 2 || r === 3 || r === 4) {
+          color.set(theme.secondary);
+        } else {
+          color.set(theme.isLight ? '#4A4B50' : '#CFCBC2');
+        }
+        mesh.setColorAt(i, color);
       }
-      mesh.setColorAt(i, color);
-    }
-    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-  }, [particles]);
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    };
+
+    paint();
+    return spatialState.subscribe('theme', paint);
+  }, [particles, ribbonMat]);
 
   // Explicit GPU resource cleanup
   useEffect(() => {

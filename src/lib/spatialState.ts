@@ -2,6 +2,85 @@
 
 import * as THREE from 'three';
 
+export type ThemeId = 'obsidian' | 'bluefire' | 'arctic';
+export type IjenPresetId = 'caldera' | 'crater' | 'dvrp';
+
+export interface ThemePalette {
+  id: ThemeId;
+  label: string;
+  shortLabel: string;
+  isLight: boolean;
+  bg: string;
+  fog: string;
+  primary: string;
+  secondary: string;
+  ink: string;
+  craterAccent: string;
+  lightTop: string;
+  lightA: string;
+  lightB: string;
+  ambientIntensity: number;
+  bloomThreshold: number;
+  bloomBase: number;
+}
+
+export const THEMES: Record<ThemeId, ThemePalette> = {
+  obsidian: {
+    id: 'obsidian',
+    label: 'OBSIDIAN GOLD',
+    shortLabel: 'OBSIDIAN',
+    isLight: false,
+    bg: '#070709',
+    fog: '#070709',
+    primary: '#FF4D00',
+    secondary: '#D4AF37',
+    ink: '#E8E6E1',
+    craterAccent: '#00DFC8',
+    lightTop: '#FFF5E4',
+    lightA: '#FF4D00',
+    lightB: '#D4AF37',
+    ambientIntensity: 0.28,
+    bloomThreshold: 0.85,
+    bloomBase: 0.45,
+  },
+  bluefire: {
+    id: 'bluefire',
+    label: 'BLUE FIRE',
+    shortLabel: 'BLUE FIRE',
+    isLight: false,
+    bg: '#050911',
+    fog: '#050911',
+    primary: '#00DFC8',
+    secondary: '#4DA6FF',
+    ink: '#E6F4FA',
+    craterAccent: '#38BDF8',
+    lightTop: '#D9F3FF',
+    lightA: '#00DFC8',
+    lightB: '#4DA6FF',
+    ambientIntensity: 0.34,
+    bloomThreshold: 0.82,
+    bloomBase: 0.5,
+  },
+  arctic: {
+    id: 'arctic',
+    label: 'ARCTIC TITANIUM',
+    shortLabel: 'ARCTIC',
+    isLight: true,
+    bg: '#ECEBE6',
+    fog: '#ECEBE6',
+    primary: '#FF4D00',
+    secondary: '#111111',
+    ink: '#111111',
+    craterAccent: '#009E8E',
+    lightTop: '#FFFFFF',
+    lightA: '#FF4D00',
+    lightB: '#6E7480',
+    ambientIntensity: 0.92,
+    bloomThreshold: 1.05,
+    bloomBase: 0.26,
+  },
+};
+
 export interface ChamberMeta {
   index: number;
   code: string;
@@ -9,6 +88,7 @@ export interface ChamberMeta {
   subtitle: string;
   range: [number, number];
   scrollTarget: number;
+  focalTarget: [number, number, number];
 }
 
 export const CHAMBERS: ChamberMeta[] = [
@@ -19,6 +99,7 @@ export const CHAMBERS: ChamberMeta[] = [
     subtitle: 'REFRACTIVE GYROSCOPIC CORE',
     range: [0.0, 0.2],
     scrollTarget: 0.0,
+    focalTarget: [0, 0, 0],
   },
   {
     index: 1,
@@ -27,6 +108,7 @@ export const CHAMBERS: ChamberMeta[] = [
     subtitle: 'OPERATOR TELEMETRY & HONORS',
     range: [0.2, 0.42],
     scrollTarget: 0.31,
+    focalTarget: [0, 0, 0],
   },
   {
     index: 2,
@@ -35,6 +117,7 @@ export const CHAMBERS: ChamberMeta[] = [
     subtitle: '2,386M ASL // GEOSPATIAL DVRP',
     range: [0.42, 0.68],
     scrollTarget: 0.56,
+    focalTarget: [0, -13.4, -18.0],
   },
   {
     index: 3,
@@ -43,6 +126,7 @@ export const CHAMBERS: ChamberMeta[] = [
     subtitle: 'HOLOGRAPHIC PROJECT PORTALS',
     range: [0.68, 0.88],
     scrollTarget: 0.78,
+    focalTarget: [0, -28.0, -34.0],
   },
   {
     index: 4,
@@ -51,8 +135,14 @@ export const CHAMBERS: ChamberMeta[] = [
     subtitle: 'TRANSMISSION & DIRECT PORTALS',
     range: [0.88, 1.0],
     scrollTarget: 0.99,
+    focalTarget: [0, -42.0, -48.0],
   },
 ];
+
+export interface ArchitectureNode {
+  label: string;
+  sub: string;
+}
 
 export interface ArtifactProject {
   id: string;
@@ -67,6 +157,7 @@ export interface ArtifactProject {
   highlights: string[];
   stack: string[];
   metrics: { label: string; value: string }[];
+  architectureNodes: ArchitectureNode[];
   liveUrl: string;
   liveLabel: string;
   repoUrl: string;
@@ -95,8 +186,14 @@ export const ARTIFACT_PROJECTS: ArtifactProject[] = [
       { label: 'PAYMENTS', value: 'MIDTRANS API' },
       { label: 'RESILIENCE', value: 'OFFLINE SQLITE' },
     ],
-    liveUrl: 'https://portfolioopek.vercel.app',
-    liveLabel: 'EXPLORE ARCHITECTURE',
+    architectureNodes: [
+      { label: 'EXPO MOBILE', sub: 'GUIDE + RIDER' },
+      { label: 'SOCKET.IO WS', sub: 'LIVE DISPATCH' },
+      { label: 'MAPBOX GL', sub: 'IJEN ROUTING' },
+      { label: 'SQLITE / MIDTRANS', sub: 'SYNC + PAY' },
+    ],
+    liveUrl: 'https://github.com/OrangUwU',
+    liveLabel: 'VIEW REPOSITORY @ORANGUWU',
     repoUrl: 'https://github.com/OrangUwU',
   },
   {
@@ -120,6 +217,12 @@ export const ARTIFACT_PROJECTS: ArtifactProject[] = [
       { label: 'LIVE NODE', value: 'IJENCARE.MY.ID' },
       { label: 'ALGORITHM', value: 'DVRP ROUTING' },
       { label: 'ALERTS', value: 'WA CLOUD API' },
+    ],
+    architectureNodes: [
+      { label: 'ULTRASONIC BIN', sub: 'IOT SENSOR' },
+      { label: 'MQTT / API', sub: 'TELEMETRY' },
+      { label: 'DVRP SOLVER', sub: 'RIDGE ROUTE' },
+      { label: 'WA CLOUD API', sub: 'CREW ALERT' },
     ],
     liveUrl: 'https://waste.ijencare.my.id',
     liveLabel: 'OPEN WASTE.IJENCARE.MY.ID',
@@ -147,6 +250,12 @@ export const ARTIFACT_PROJECTS: ArtifactProject[] = [
       { label: 'RENDERER', value: 'WEBGL2 / GLSL' },
       { label: 'EDGE HOST', value: 'VERCEL' },
     ],
+    architectureNodes: [
+      { label: 'LENIS + GSAP', sub: 'SCRUB SPLINE' },
+      { label: 'R3F / GLSL', sub: '5 CHAMBERS' },
+      { label: 'POSTFX GPU', sub: 'BLOOM + CA' },
+      { label: 'WEB AUDIO', sub: 'SYNTH DSP' },
+    ],
     liveUrl: 'https://portfolioopek.vercel.app',
     liveLabel: 'VISIT PORTFOLIOOPEK.VERCEL.APP',
     repoUrl: 'https://github.com/OrangUwU',
@@ -173,11 +282,33 @@ export const ARTIFACT_PROJECTS: ArtifactProject[] = [
       { label: 'IEFC 2026', value: 'SYS ARCHITECT' },
       { label: 'ENG OLYMPIAD', value: '90/100 (#6)' },
     ],
+    architectureNodes: [
+      { label: 'FIELD DATA', sub: 'KAWAH IJEN' },
+      { label: 'SPATIAL GIS', sub: 'DEM MODELING' },
+      { label: 'SYSTEM ARCH', sub: 'OPSI / IEFC' },
+      { label: 'GEOPARK IMPACT', sub: 'SUSTAINABLE' },
+    ],
     liveUrl: 'https://github.com/OrangUwU',
     liveLabel: 'VIEW GITHUB @ORANGUWU',
     repoUrl: 'https://github.com/OrangUwU',
   },
 ];
+
+export type CalloutId =
+  | 'plasma-core'
+  | 'vernier-ring'
+  | 'sat-0'
+  | 'sat-1'
+  | 'ijen-paltuding'
+  | 'ijen-bluefire'
+  | 'ijen-rim'
+  | 'ijen-smartnode';
+
+export interface ProjectedPoint {
+  x: number;
+  y: number;
+  visible: boolean;
+}
 
 export function getChamberIndex(progress: number): number {
   if (progress < 0.2) return 0;
@@ -194,7 +325,13 @@ type DiscreteEvent =
   | 'hoveredProject'
   | 'audio'
   | 'webglReady'
-  | 'boot';
+  | 'boot'
+  | 'theme'
+  | 'inspect'
+  | 'ijenPreset'
+  | 'callout'
+  | 'gallery'
+  | 'palette';
 type Listener = () => void;
 
 const listeners: Record<DiscreteEvent, Set<Listener>> = {
@@ -205,6 +342,12 @@ const listeners: Record<DiscreteEvent, Set<Listener>> = {
   audio: new Set(),
   webglReady: new Set(),
   boot: new Set(),
+  theme: new Set(),
+  inspect: new Set(),
+  ijenPreset: new Set(),
+  callout: new Set(),
+  gallery: new Set(),
+  palette: new Set(),
 };
 
 /**
@@ -227,14 +370,49 @@ export const spatialState = {
   pointerVelocity: 0,
   pointerActive: false,
   pointerWorld: new THREE.Vector3(0, 0, 2),
+  cursorLabel: null as string | null,
+
+  // Live 3D dynamic anchor coordinates written by MonolithChamber & read by CalloutProjector
+  dynamicAnchors: {
+    'plasma-core': new THREE.Vector3(0, 0, 0),
+    'vernier-ring': new THREE.Vector3(2.45, 0.35, 0),
+    'sat-0': new THREE.Vector3(2.85, 0.5, 0),
+    'sat-1': new THREE.Vector3(-2.85, -0.5, 0),
+    'ijen-paltuding': new THREE.Vector3(-4.2, -13.1, -14.2),
+    'ijen-bluefire': new THREE.Vector3(1.1, -12.6, -18.6),
+    'ijen-rim': new THREE.Vector3(-1.45, -11.6, -19.8),
+    'ijen-smartnode': new THREE.Vector3(-2.6, -12.8, -16.1),
+  } as Record<CalloutId, THREE.Vector3>,
+
+  // 2D projected screen coordinates updated directly in CameraRig useFrame (zero allocations)
+  projectedCallouts: {
+    'plasma-core': { x: 0, y: 0, visible: false },
+    'vernier-ring': { x: 0, y: 0, visible: false },
+    'sat-0': { x: 0, y: 0, visible: false },
+    'sat-1': { x: 0, y: 0, visible: false },
+    'ijen-paltuding': { x: 0, y: 0, visible: false },
+    'ijen-bluefire': { x: 0, y: 0, visible: false },
+    'ijen-rim': { x: 0, y: 0, visible: false },
+    'ijen-smartnode': { x: 0, y: 0, visible: false },
+  } as Record<CalloutId, ProjectedPoint>,
+
+  // Chamber 04 Artifacts Gallery manual rotation state
+  galleryIndex: 0,
+  galleryManualActive: false,
+  galleryDragAngle: 0,
 
   // Discrete states (trigger subscribed React UI updates ONLY when changed)
   activeChamber: 0,
+  theme: 'obsidian' as ThemeId,
   wireframeMode: false,
   wireframeBlend: 0,
+  inspectMode: false,
+  ijenPreset: 'caldera' as IjenPresetId,
+  selectedCalloutId: null as CalloutId | null,
   audioEnabled: false,
   webglReady: false,
   bootComplete: false,
+  commandPaletteOpen: false,
   hoveredProjectId: null as string | null,
   selectedProjectId: null as string | null,
 
@@ -272,7 +450,76 @@ export const spatialState = {
     if (this.activeChamber === idx) return;
     this.activeChamber = idx;
     this.triggerPostPulse(1.0);
+    // Reset manual gallery override cleanly when leaving Chamber 04
+    if (idx !== 3) {
+      this.galleryManualActive = false;
+      this.galleryDragAngle = 0;
+    }
     this.emit('chamber');
+  },
+
+  setTheme(next: ThemeId): void {
+    if (this.theme === next) return;
+    this.theme = next;
+    if (typeof document !== 'undefined') {
+      document.documentElement.dataset.theme = next;
+    }
+    this.triggerPostPulse(0.8);
+    this.emit('theme');
+  },
+
+  cycleTheme(): ThemeId {
+    const order: ThemeId[] = ['obsidian', 'bluefire', 'arctic'];
+    const next = order[(order.indexOf(this.theme) + 1) % order.length];
+    this.setTheme(next);
+    return next;
+  },
+
+  setInspectMode(enabled: boolean): void {
+    if (this.inspectMode === enabled) return;
+    this.inspectMode = enabled;
+    this.triggerPostPulse(0.65);
+    this.emit('inspect');
+  },
+
+  toggleInspectMode(): boolean {
+    this.setInspectMode(!this.inspectMode);
+    return this.inspectMode;
+  },
+
+  setIjenPreset(preset: IjenPresetId): void {
+    this.ijenPreset = preset;
+    this.triggerPostPulse(0.55);
+    this.emit('ijenPreset');
+  },
+
+  setSelectedCallout(id: CalloutId | null): void {
+    this.selectedCalloutId = id;
+    this.emit('callout');
+  },
+
+  setGalleryIndex(index: number, manual = true): void {
+    const count = ARTIFACT_PROJECTS.length;
+    const wrapped = ((index % count) + count) % count;
+    this.galleryIndex = wrapped;
+    this.galleryManualActive = manual;
+    this.galleryDragAngle = 0;
+    this.emit('gallery');
+  },
+
+  stepGallery(delta: number): void {
+    this.setGalleryIndex(this.galleryIndex + delta, true);
+  },
+
+  setCommandPaletteOpen(open: boolean): void {
+    if (this.commandPaletteOpen === open) return;
+    this.commandPaletteOpen = open;
+    this.emit('palette');
+  },
+
+  toggleCommandPalette(): boolean {
+    this.setCommandPaletteOpen(!this.commandPaletteOpen);
+    return this.commandPaletteOpen;
   },
 
   setWireframeMode(enabled: boolean): void {
@@ -296,6 +543,15 @@ export const spatialState = {
   setHoveredProject(id: string | null): void {
     if (this.hoveredProjectId === id) return;
     this.hoveredProjectId = id;
+    if (id) {
+      const idx = ARTIFACT_PROJECTS.findIndex((p) => p.id === id);
+      if (idx !== -1) {
+        this.galleryIndex = idx;
+        this.galleryManualActive = true;
+        this.galleryDragAngle = 0;
+        this.emit('gallery');
+      }
+    }
     this.emit('hoveredProject');
   },
 

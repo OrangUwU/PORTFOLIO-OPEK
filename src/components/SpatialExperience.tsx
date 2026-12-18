@@ -10,7 +10,10 @@ import { CHAMBERS, getChamberIndex, spatialState } from '@/lib/spatialState';
 import { soundEngine } from '@/lib/soundEngine';
 import TelemetryHud from '@/components/TelemetryHud';
 import HudOverlay from '@/components/HudOverlay';
+import SpatialCallouts from '@/components/SpatialCallouts';
 import ProjectDossierDrawer from '@/components/ProjectDossierDrawer';
+import CommandPalette from '@/components/CommandPalette';
+import MagneticCursor from '@/components/MagneticCursor';
 import BootShutter from '@/components/BootShutter';
 import WebGLErrorBoundary from '@/components/WebGLErrorBoundary';
 
@@ -20,14 +23,18 @@ const SpatialWorld = dynamic(() => import('@/components/canvas/SpatialWorld'), {
     <div className="fixed inset-0 flex flex-col items-center justify-center bg-[#070709] text-[#E8E6E1] font-mono">
       <div className="w-10 h-10 rounded-full border border-[#FF4D00]/40 border-t-[#FF4D00] animate-spin mb-4" />
       <div className="text-[11px] font-bold tracking-[0.24em] text-[#D4AF37]">
-        INITIALIZING OPEK // SPATIAL MONOLITH
+        INITIALIZING OPEK // SPATIAL MONOLITH v3.0
       </div>
       <div className="text-[10px] tracking-[0.18em] text-[#E8E6E1]/45 mt-1">
-        WEBGL2 · GLSL · POSTFX PIPELINE
+        WEBGL2 · GLSL · POSTFX · LIVE TELEMETRY
       </div>
     </div>
   ),
 });
+
+function clamp(val: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, val));
+}
 
 export default function SpatialExperience() {
   const perf = usePerformanceTier();
@@ -46,20 +53,22 @@ export default function SpatialExperience() {
 
     const onLenisScroll = (e: { velocity: number }) => {
       ScrollTrigger.update();
-      spatialState.scrollVelocity = THREE_CLAMP(e.velocity * 0.045, -3.5, 3.5);
+      spatialState.scrollVelocity = clamp(e.velocity * 0.045, -3.5, 3.5);
+      // Scrolling while in Free-Orbit [INSPECT 3D] smoothly snaps back onto the spline!
+      if (spatialState.inspectMode && Math.abs(e.velocity) > 0.35) {
+        spatialState.setInspectMode(false);
+      }
     };
     lenis.on('scroll', onLenisScroll);
 
     const tickerFn = (time: number) => {
       lenis.raf(time * 1000);
-      // Smoothly decay velocity and modulate Web Audio spatial drone + warp air rush
       spatialState.scrollVelocity *= 0.92;
       soundEngine.updateScrollModulation(spatialState.smoothVelocity, spatialState.scrollProgress);
     };
     gsap.ticker.add(tickerFn);
     gsap.ticker.lagSmoothing(0);
 
-    // Master scrubbed proxy tween from 0.0 -> 1.0 across the 600vh track
     const progressProxy = { value: 0 };
     const scrollTween = gsap.to(progressProxy, {
       value: 1,
@@ -81,24 +90,25 @@ export default function SpatialExperience() {
       },
     });
 
-    // Register smooth Lenis chapter warp helper
     spatialState.scrollToProgress = (targetProgress: number) => {
       const clamped = Math.max(0, Math.min(1, targetProgress));
       const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
       lenis.scrollTo(clamped * maxScroll, { duration: 1.5 });
     };
 
-    // Pause Lenis scrolling cleanly while the architectural dossier slide-over is open
-    const unsubDrawer = spatialState.subscribe('selectedProject', () => {
-      if (spatialState.selectedProjectId) {
+    const syncScrollLock = () => {
+      if (spatialState.selectedProjectId || spatialState.commandPaletteOpen) {
         lenis.stop();
       } else {
         lenis.start();
       }
-    });
+    };
+    const unsubDrawer = spatialState.subscribe('selectedProject', syncScrollLock);
+    const unsubPalette = spatialState.subscribe('palette', syncScrollLock);
 
     return () => {
       unsubDrawer();
+      unsubPalette();
       spatialState.scrollToProgress = null;
       scrollTween.scrollTrigger?.kill();
       scrollTween.kill();
@@ -107,7 +117,7 @@ export default function SpatialExperience() {
     };
   }, []);
 
-  // Global Mouse + Mobile Touch-Drag Pointer Tracking & Keyboard Shortcuts
+  // Global Pointer / Touch Tracking + Keyboard Shortcuts (Cmd+K, O, W, M, 1-5, Esc)
   useEffect(() => {
     const updatePointer = (clientX: number, clientY: number) => {
       const w = Math.max(1, window.innerWidth);
@@ -117,42 +127,55 @@ export default function SpatialExperience() {
       spatialState.pointerActive = true;
     };
 
-    const onPointerMove = (e: PointerEvent) => {
-      updatePointer(e.clientX, e.clientY);
-    };
-
-    const onTouchMove = (e: TouchEvent) => {
-      const touch = e.touches[0];
-      if (touch) {
-        updatePointer(touch.clientX, touch.clientY);
-      }
-    };
-
+    const onPointerMove = (e: PointerEvent) => updatePointer(e.clientX, e.clientY);
     const onTouchStart = (e: TouchEvent) => {
       const touch = e.touches[0];
-      if (touch) {
-        updatePointer(touch.clientX, touch.clientY);
-      }
+      if (touch) updatePointer(touch.clientX, touch.clientY);
+    };
+    const onTouchMove = (e: TouchEvent) => {
+      const touch = e.touches[0];
+      if (touch) updatePointer(touch.clientX, touch.clientY);
     };
 
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
       const key = e.key.toLowerCase();
 
-      if (key === 'w') {
+      // Cmd+K / Ctrl+K opens/closes Spatial Command Palette globally
+      if ((e.metaKey || e.ctrlKey) && key === 'k') {
+        e.preventDefault();
+        soundEngine.playClick(true);
+        spatialState.toggleCommandPalette();
+        return;
+      }
+
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      if (spatialState.commandPaletteOpen) return;
+
+      if (key === 'o') {
+        soundEngine.playClick(true);
+        spatialState.toggleInspectMode();
+      } else if (key === 'w') {
         const next = spatialState.toggleWireframeMode();
         spatialState.triggerPostPulse(0.75);
         soundEngine.playWireframeToggle(next);
       } else if (key === 'm') {
         const next = soundEngine.toggle();
         spatialState.setAudioEnabled(next);
-      } else if (key === 'escape' && spatialState.selectedProjectId) {
-        soundEngine.playClick(false);
-        spatialState.setSelectedProject(null);
+      } else if (key === 'escape') {
+        if (spatialState.selectedProjectId) {
+          soundEngine.playClick(false);
+          spatialState.setSelectedProject(null);
+        } else if (spatialState.inspectMode) {
+          soundEngine.playClick(false);
+          spatialState.setInspectMode(false);
+        } else if (spatialState.selectedCalloutId) {
+          spatialState.setSelectedCallout(null);
+        }
       } else if (['1', '2', '3', '4', '5'].includes(key)) {
         const idx = Number(key) - 1;
         const target = CHAMBERS[idx];
         if (target) {
+          spatialState.setInspectMode(false);
           soundEngine.playChamberSweep(idx);
           spatialState.triggerPostPulse(1.0);
           spatialState.scrollToProgress?.(target.scrollTarget);
@@ -174,25 +197,34 @@ export default function SpatialExperience() {
   }, []);
 
   return (
-    <main className="relative w-full bg-[#070709] text-[#E8E6E1]">
-      {/* 2.0s Hardware Boot Calibration Shutter with #FF4D00 Optical Slit Reveal */}
+    <main className="relative w-full text-[var(--theme-ink)]" style={{ backgroundColor: 'var(--theme-bg)' }}>
+      {/* 2.0s Hardware Boot Shutter with #FF4D00 Optical Slit Reveal (Session-Cached) */}
       <BootShutter />
 
-      {/* Fixed Full-Viewport 100vw x 100vh WebGL Spatial World */}
+      {/* Fixed Full-Viewport 100vw x 100dvh WebGL Spatial World */}
       <div className="fixed inset-0 z-10 w-screen h-[100dvh]">
         <WebGLErrorBoundary>
           <SpatialWorld perf={perf} />
         </WebGLErrorBoundary>
       </div>
 
-      {/* Continuous 3D Perspective Floating Spatial UI (Zero-Re-Render DOM Ref Transforms) */}
+      {/* Projected 3D-to-2D SVG Leader Lines & Interactive 3D Hotspots */}
+      <SpatialCallouts />
+
+      {/* Continuous 3D Perspective Floating Spatial UI */}
       <HudOverlay />
 
-      {/* Minimalist Top Telemetry HUD + Chapter Scrubber */}
+      {/* Minimalist Top Telemetry HUD + Theme Switcher + Inspect Toggle + Chapter Scrubber */}
       <TelemetryHud perf={perf} />
 
-      {/* Non-Clipped Slide-Over Architectural Dossier Drawer */}
+      {/* Non-Clipped Slide-Over Architectural Dossier Drawer (with Prev/Next + SVG Flowchart) */}
       <ProjectDossierDrawer />
+
+      {/* Spatial Command Palette (Cmd+K / Ctrl+K) */}
+      <CommandPalette />
+
+      {/* Desktop Custom Hardware Magnetic Crosshair Reticle Cursor */}
+      <MagneticCursor />
 
       {/* 600vh Continuous Scroll Track Driving Lenis + GSAP ScrollTrigger (0% -> 100%) */}
       <div
@@ -202,8 +234,4 @@ export default function SpatialExperience() {
       />
     </main>
   );
-}
-
-function THREE_CLAMP(val: number, min: number, max: number): number {
-  return Math.max(min, Math.min(max, val));
 }

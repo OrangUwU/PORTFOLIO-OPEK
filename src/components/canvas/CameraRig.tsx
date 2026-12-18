@@ -1,10 +1,18 @@
 'use client';
 
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
+import { OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
+import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import { PerformanceTier } from '@/hooks/usePerformanceTier';
-import { spatialState } from '@/lib/spatialState';
+import {
+  CalloutId,
+  CHAMBERS,
+  IjenPresetId,
+  spatialState,
+  THEMES,
+} from '@/lib/spatialState';
 
 interface CameraRigProps {
   perf: PerformanceTier;
@@ -13,10 +21,39 @@ interface CameraRigProps {
 interface WarpStreakRecord {
   angle: number;
   radius: number;
-  zOffset: number; // -22 .. +4 in camera local space
+  zOffset: number;
   baseLen: number;
   speedMult: number;
 }
+
+const IJEN_CAMERA_PRESETS: Record<
+  IjenPresetId,
+  { pos: [number, number, number]; look: [number, number, number] }
+> = {
+  caldera: {
+    pos: [-4.6, -10.1, -11.4],
+    look: [0.0, -13.4, -18.0],
+  },
+  crater: {
+    pos: [2.6, -11.4, -15.3],
+    look: [0.4, -13.5, -18.2],
+  },
+  dvrp: {
+    pos: [-6.1, -10.4, -12.6],
+    look: [-2.1, -13.1, -16.8],
+  },
+};
+
+const CALLOUT_IDS: CalloutId[] = [
+  'plasma-core',
+  'vernier-ring',
+  'sat-0',
+  'sat-1',
+  'ijen-paltuding',
+  'ijen-bluefire',
+  'ijen-rim',
+  'ijen-smartnode',
+];
 
 function HyperspaceWarpStreaks({ perf }: { perf: PerformanceTier }) {
   const count = perf.isMobile ? 180 : 340;
@@ -50,24 +87,33 @@ function HyperspaceWarpStreaks({ perf }: { perf: PerformanceTier }) {
     return { streakGeo: geo, streakMat: mat, streaks: records };
   }, [count]);
 
-  // Assign #FF4D00, #D4AF37, and #E8E6E1 glowing streak colors once
+  // Repaint instance streak colors cleanly whenever the active 3-palette theme changes
   useEffect(() => {
-    const mesh = meshRef.current;
-    if (!mesh) return;
-    const color = new THREE.Color();
-    for (let i = 0; i < count; i++) {
-      const mod = i % 10;
-      if (mod < 4) {
-        color.set('#FF5512'); // Solar Amber #FF4D00 boosted for bloom
-      } else if (mod < 7) {
-        color.set('#E6C14A'); // Champagne Gold #D4AF37
-      } else {
-        color.set('#E8E6E1'); // Liquid Chrome
+    const paintColors = () => {
+      const mesh = meshRef.current;
+      if (!mesh) return;
+      const theme = THEMES[spatialState.theme];
+      streakMat.blending = theme.isLight ? THREE.NormalBlending : THREE.AdditiveBlending;
+      streakMat.needsUpdate = true;
+
+      const color = new THREE.Color();
+      for (let i = 0; i < count; i++) {
+        const mod = i % 10;
+        if (mod < 4) {
+          color.set(theme.primary);
+        } else if (mod < 7) {
+          color.set(theme.secondary);
+        } else {
+          color.set(theme.ink);
+        }
+        mesh.setColorAt(i, color);
       }
-      mesh.setColorAt(i, color);
-    }
-    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-  }, [count]);
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    };
+
+    paintColors();
+    return spatialState.subscribe('theme', paintColors);
+  }, [count, streakMat]);
 
   useEffect(() => {
     return () => {
@@ -81,19 +127,17 @@ function HyperspaceWarpStreaks({ perf }: { perf: PerformanceTier }) {
 
   useFrame((_, rawDelta) => {
     const dt = Math.min(rawDelta, 0.045);
-    const vel = spatialState.smoothVelocity;
+    const vel = spatialState.inspectMode ? 0 : spatialState.smoothVelocity;
     const absVel = Math.abs(vel);
 
     smoothedSpeed.current = THREE.MathUtils.lerp(smoothedSpeed.current, absVel, dt * 10);
     const energy = Math.min(1.8, smoothedSpeed.current);
 
-    // Anchor cylindrical warp corridor to camera transform
     if (groupRef.current) {
       groupRef.current.position.copy(camera.position);
       groupRef.current.quaternion.copy(camera.quaternion);
     }
 
-    // Fade opacity gracefully: whisper-quiet when idle, luminous hyperspace tunnel during fast scroll/warp
     const targetOpacity = Math.min(0.92, Math.max(0.0, (energy - 0.04) * 1.15));
     streakMat.opacity = THREE.MathUtils.lerp(streakMat.opacity, targetOpacity, dt * 9);
 
@@ -112,12 +156,10 @@ function HyperspaceWarpStreaks({ perf }: { perf: PerformanceTier }) {
 
     for (let i = 0; i < streaks.length; i++) {
       const s = streaks[i];
-      // Advance streak along camera local -Z/+Z corridor proportional to scroll velocity
       s.zOffset += dirSign * (1.8 + energy * 28.0) * s.speedMult * dt;
       if (s.zOffset > 3) s.zOffset -= 26;
       if (s.zOffset < -23) s.zOffset += 26;
 
-      // Slight radial expansion on extreme warp speed
       const r = s.radius * (1 + energy * 0.08);
       dummy.position.set(Math.cos(s.angle) * r, Math.sin(s.angle) * r, s.zOffset);
       dummy.rotation.set(0, 0, 0);
@@ -141,50 +183,79 @@ function HyperspaceWarpStreaks({ perf }: { perf: PerformanceTier }) {
 }
 
 export default function CameraRig({ perf }: CameraRigProps) {
-  const { camera } = useThree();
+  const { camera, scene, size } = useThree();
+  const [inspectMode, setInspectMode] = useState(spatialState.inspectMode);
+
+  const orbitRef = useRef<OrbitControlsImpl | null>(null);
+  const ambientLightRef = useRef<THREE.AmbientLight>(null);
   const accentLightRef = useRef<THREE.PointLight>(null);
   const rimLightRef = useRef<THREE.PointLight>(null);
+
   const readySignaled = useRef(false);
   const currentFovRef = useRef(perf.isMobile ? perf.cameraFov : 42);
   const smoothBankRef = useRef(0);
   const smoothPtrX = useRef(0);
   const smoothPtrY = useRef(0);
+  const returnBlendRef = useRef(1); // 0 -> 1 smooth slerp/lerp back onto spline after leaving Inspect Mode
+
+  // Subscribe to discrete inspect mode changes
+  useEffect(() => {
+    return spatialState.subscribe('inspect', () => {
+      const next = spatialState.inspectMode;
+      setInspectMode(next);
+      if (next && orbitRef.current) {
+        // Lock OrbitControls pivot neatly onto the current active chamber focal point
+        const chamber = CHAMBERS[spatialState.activeChamber] || CHAMBERS[0];
+        if (chamber.index === 2) {
+          const preset = IJEN_CAMERA_PRESETS[spatialState.ijenPreset];
+          orbitRef.current.target.set(...preset.look);
+        } else {
+          orbitRef.current.target.set(...chamber.focalTarget);
+        }
+        orbitRef.current.update();
+      } else if (!next) {
+        // Smooth transition back onto the spline with zero snapping jump
+        returnBlendRef.current = 0;
+      }
+    });
+  }, []);
+
+  // Also smoothly update OrbitControls target when switching Chamber 03 presets while inspecting
+  useEffect(() => {
+    return spatialState.subscribe('ijenPreset', () => {
+      if (spatialState.activeChamber === 2 && spatialState.inspectMode && orbitRef.current) {
+        const preset = IJEN_CAMERA_PRESETS[spatialState.ijenPreset];
+        orbitRef.current.target.set(...preset.look);
+      }
+    });
+  }, []);
 
   // Continuous 5-Chamber CatmullRomCurve3 Camera Flight Spline
   const { posCurve, lookCurve } = useMemo(() => {
     const positionPoints = [
-      // Chamber 01: Monolith Genesis (0.00 -> 0.20)
       new THREE.Vector3(0.0, 0.25, 7.8),
       new THREE.Vector3(2.4, 0.75, 6.2),
-      // Chamber 02: Optical Dissection 110° spiral inward (0.20 -> 0.42)
       new THREE.Vector3(5.2, 1.35, 1.2),
       new THREE.Vector3(2.4, -4.4, -6.2),
-      // Chamber 03: Mt. Ijen 3D Caldera low-bank drone flyover (0.42 -> 0.68)
       new THREE.Vector3(-5.2, -10.1, -11.4),
       new THREE.Vector3(4.2, -10.6, -13.8),
       new THREE.Vector3(2.0, -18.2, -25.0),
-      // Chamber 04: Architectural Artifacts Helix (0.68 -> 0.88)
       new THREE.Vector3(0.2, -27.4, -25.2),
       new THREE.Vector3(-1.5, -28.0, -25.6),
-      // Chamber 05: Zenith Signal Beacon overview (0.88 -> 1.00)
       new THREE.Vector3(0.5, -34.6, -38.8),
       new THREE.Vector3(0.0, -35.6, -42.2),
     ];
 
     const lookAtPoints = [
-      // Chamber 01 & 02: Lock onto Gyroscopic Monolith core
       new THREE.Vector3(0.0, 0.0, 0.0),
       new THREE.Vector3(0.0, 0.0, 0.0),
       new THREE.Vector3(0.0, 0.0, 0.0),
       new THREE.Vector3(0.0, -7.2, -9.5),
-      // Chamber 03: Sweep across Kawah Ijen acid lake & caldera rim
       new THREE.Vector3(0.0, -13.4, -18.0),
       new THREE.Vector3(-0.2, -13.6, -18.2),
       new THREE.Vector3(0.0, -22.5, -27.5),
-      // Chamber 04: Center on rotating 4-portal helix
       new THREE.Vector3(0.0, -28.0, -34.0),
       new THREE.Vector3(0.0, -28.0, -34.0),
-      // Chamber 05: Zenith sightline onto Signal Beacon
       new THREE.Vector3(0.0, -41.5, -48.0),
       new THREE.Vector3(0.0, -42.0, -48.0),
     ];
@@ -200,6 +271,8 @@ export default function CameraRig({ perf }: CameraRigProps) {
       desiredPos: new THREE.Vector3(),
       desiredLook: new THREE.Vector3(),
       smoothLook: new THREE.Vector3(0, 0, 0),
+      presetPos: new THREE.Vector3(),
+      presetLook: new THREE.Vector3(),
       tanPrev: new THREE.Vector3(),
       tanNext: new THREE.Vector3(),
       curvature: new THREE.Vector3(),
@@ -207,16 +280,18 @@ export default function CameraRig({ perf }: CameraRigProps) {
       camRight: new THREE.Vector3(),
       camUp: new THREE.Vector3(),
       worldUp: new THREE.Vector3(0, 1, 0),
-      solarCol: new THREE.Color('#FF4D00'),
-      goldCol: new THREE.Color('#D4AF37'),
+      projVec: new THREE.Vector3(),
+      targetQuat: new THREE.Quaternion(),
+      lookMat: new THREE.Matrix4(),
+      bgCol: new THREE.Color('#070709'),
+      accentCol: new THREE.Color('#FF4D00'),
+      rimCol: new THREE.Color('#D4AF37'),
       craterCol: new THREE.Color('#00DFC8'),
-      activeCol: new THREE.Color('#FF4D00'),
     }),
     []
   );
 
   useFrame((_, rawDelta) => {
-    // Signal first warm rendered frame to unlock the v2.0 Hardware Boot Shutter
     if (!readySignaled.current) {
       readySignaled.current = true;
       spatialState.markWebGLReady();
@@ -224,8 +299,25 @@ export default function CameraRig({ perf }: CameraRigProps) {
 
     const dt = Math.min(rawDelta, 0.05);
     const p = THREE.MathUtils.clamp(spatialState.scrollProgress, 0, 1);
+    const theme = THEMES[spatialState.theme];
 
-    // Smooth Lenis velocity into spatialState.smoothVelocity for synchronized FPV banking, FOV, streaks & HUD skew
+    // 1. Live 3-Theme smooth background, fog & studio lighting interpolation
+    scratch.bgCol.set(theme.bg);
+    if (scene.background instanceof THREE.Color) {
+      scene.background.lerp(scratch.bgCol, dt * 5.0);
+    }
+    if (scene.fog instanceof THREE.Fog) {
+      scene.fog.color.lerp(scratch.bgCol, dt * 5.0);
+    }
+    if (ambientLightRef.current) {
+      ambientLightRef.current.intensity = THREE.MathUtils.lerp(
+        ambientLightRef.current.intensity,
+        theme.ambientIntensity,
+        dt * 5.0
+      );
+    }
+
+    // 2. Smooth Lenis scroll velocity
     spatialState.smoothVelocity = THREE.MathUtils.lerp(
       spatialState.smoothVelocity,
       spatialState.scrollVelocity,
@@ -234,78 +326,121 @@ export default function CameraRig({ perf }: CameraRigProps) {
     const vel = spatialState.smoothVelocity;
     const absVel = Math.abs(vel);
 
-    posCurve.getPointAt(p, scratch.desiredPos);
-    lookCurve.getPointAt(p, scratch.desiredLook);
+    // 3. Camera Control: Free-Orbit [INSPECT 3D] vs Continuous Spline Flight
+    if (spatialState.inspectMode && orbitRef.current) {
+      // If inside Chamber 03 with a preset, gently pull orbit target toward preset look point
+      if (spatialState.activeChamber === 2) {
+        const preset = IJEN_CAMERA_PRESETS[spatialState.ijenPreset];
+        scratch.presetLook.set(...preset.look);
+        orbitRef.current.target.lerp(scratch.presetLook, dt * 4.0);
+      }
+      orbitRef.current.update();
+      scratch.smoothLook.copy(orbitRef.current.target);
 
-    // Local spline curvature calculation for precision FPV drone banking roll
-    const pPrev = Math.max(0, p - 0.02);
-    const pNext = Math.min(1, p + 0.02);
-    posCurve.getTangentAt(pPrev, scratch.tanPrev);
-    posCurve.getTangentAt(pNext, scratch.tanNext);
-    scratch.curvature.subVectors(scratch.tanNext, scratch.tanPrev);
-
-    // Build orthonormal camera-local basis (right / up) for true parallax at any curve angle
-    scratch.camForward.subVectors(scratch.desiredLook, scratch.desiredPos).normalize();
-    scratch.camRight.crossVectors(scratch.camForward, scratch.worldUp);
-    if (scratch.camRight.lengthSq() < 1e-4) {
-      scratch.camRight.set(1, 0, 0);
+      // Ease FOV back to crisp base angle while inspecting
+      if (camera instanceof THREE.PerspectiveCamera) {
+        const baseFov = perf.isMobile ? perf.cameraFov : 42;
+        const nextFov = THREE.MathUtils.lerp(currentFovRef.current, baseFov, dt * 5);
+        if (Math.abs(nextFov - currentFovRef.current) > 0.015) {
+          currentFovRef.current = nextFov;
+          camera.fov = nextFov;
+          camera.updateProjectionMatrix();
+        }
+      }
     } else {
-      scratch.camRight.normalize();
-    }
-    scratch.camUp.crossVectors(scratch.camRight, scratch.camForward).normalize();
+      // Smoothly ramp spline grip back from 0 -> 1 after exiting Inspect Mode (zero jump!)
+      returnBlendRef.current = Math.min(1, returnBlendRef.current + dt * 2.2);
+      const grip = 0.35 + returnBlendRef.current * 0.65;
 
-    // Smoothly damped interactive pointer / touch micro-parallax across all 3D parallax planes
-    const parallaxScaleX = perf.isMobile ? 0.28 : 0.62;
-    const parallaxScaleY = perf.isMobile ? 0.2 : 0.4;
-    smoothPtrX.current = THREE.MathUtils.lerp(smoothPtrX.current, spatialState.pointerNdcX, dt * 5.2);
-    smoothPtrY.current = THREE.MathUtils.lerp(smoothPtrY.current, spatialState.pointerNdcY, dt * 5.2);
+      posCurve.getPointAt(p, scratch.desiredPos);
+      lookCurve.getPointAt(p, scratch.desiredLook);
 
-    scratch.desiredPos.addScaledVector(scratch.camRight, smoothPtrX.current * parallaxScaleX);
-    scratch.desiredPos.addScaledVector(scratch.camUp, smoothPtrY.current * parallaxScaleY);
+      // Inside Chamber 03, allow smooth blending toward selected Mt. Ijen camera presets (CRATER DIVE / DVRP ROUTE)
+      if (p > 0.43 && p < 0.67 && spatialState.ijenPreset !== 'caldera') {
+        const preset = IJEN_CAMERA_PRESETS[spatialState.ijenPreset];
+        scratch.presetPos.set(...preset.pos);
+        scratch.presetLook.set(...preset.look);
+        const chamberWeight =
+          THREE.MathUtils.clamp((p - 0.43) / 0.06, 0, 1) *
+          (1 - THREE.MathUtils.clamp((p - 0.61) / 0.06, 0, 1));
+        scratch.desiredPos.lerp(scratch.presetPos, chamberWeight * 0.85);
+        scratch.desiredLook.lerp(scratch.presetLook, chamberWeight * 0.85);
+      }
 
-    // Silky damped flight interpolation along spline
-    camera.position.lerp(scratch.desiredPos, Math.min(1, dt * 6.8));
-    scratch.smoothLook.lerp(scratch.desiredLook, Math.min(1, dt * 7.4));
-    camera.lookAt(scratch.smoothLook);
+      // Local spline curvature for precision FPV drone banking roll
+      const pPrev = Math.max(0, p - 0.02);
+      const pNext = Math.min(1, p + 0.02);
+      posCurve.getTangentAt(pPrev, scratch.tanPrev);
+      posCurve.getTangentAt(pNext, scratch.tanNext);
+      scratch.curvature.subVectors(scratch.tanNext, scratch.tanPrev);
 
-    // FPV Camera Banking Roll: curve lateral curvature * velocity + subtle pointer lean
-    const lateralCurve = scratch.curvature.dot(scratch.camRight);
-    const targetBank = THREE.MathUtils.clamp(
-      -lateralCurve * (0.28 + absVel * 0.45) - vel * 0.055 - smoothPtrX.current * 0.045,
-      -0.22,
-      0.22
-    );
-    smoothBankRef.current = THREE.MathUtils.lerp(smoothBankRef.current, targetBank, dt * 6.5);
-    camera.rotation.z += smoothBankRef.current;
+      // Camera-local right/up basis for omnidirectional pointer micro-parallax
+      scratch.camForward.subVectors(scratch.desiredLook, scratch.desiredPos).normalize();
+      scratch.camRight.crossVectors(scratch.camForward, scratch.worldUp);
+      if (scratch.camRight.lengthSq() < 1e-4) {
+        scratch.camRight.set(1, 0, 0);
+      } else {
+        scratch.camRight.normalize();
+      }
+      scratch.camUp.crossVectors(scratch.camRight, scratch.camForward).normalize();
 
-    // Dynamic Dolly Zoom FOV Modulation (42° -> 56° desktop during rapid scroll/warp)
-    if (camera instanceof THREE.PerspectiveCamera) {
-      const baseFov = perf.isMobile ? perf.cameraFov : 42;
-      const maxBoost = perf.isMobile ? 10 : 14;
-      const targetFov = baseFov + Math.min(1, absVel * 0.85) * maxBoost;
-      const nextFov = THREE.MathUtils.lerp(currentFovRef.current, targetFov, dt * 6.0);
-      if (Math.abs(nextFov - currentFovRef.current) > 0.015) {
-        currentFovRef.current = nextFov;
-        camera.fov = nextFov;
-        camera.updateProjectionMatrix();
+      const parallaxScaleX = perf.isMobile ? 0.28 : 0.62;
+      const parallaxScaleY = perf.isMobile ? 0.2 : 0.4;
+      smoothPtrX.current = THREE.MathUtils.lerp(smoothPtrX.current, spatialState.pointerNdcX, dt * 5.2);
+      smoothPtrY.current = THREE.MathUtils.lerp(smoothPtrY.current, spatialState.pointerNdcY, dt * 5.2);
+
+      scratch.desiredPos.addScaledVector(scratch.camRight, smoothPtrX.current * parallaxScaleX);
+      scratch.desiredPos.addScaledVector(scratch.camUp, smoothPtrY.current * parallaxScaleY);
+
+      camera.position.lerp(scratch.desiredPos, Math.min(1, dt * 6.8 * grip));
+      scratch.smoothLook.lerp(scratch.desiredLook, Math.min(1, dt * 7.4 * grip));
+
+      // Smooth quaternion slerp orientation back to spline lookAt + FPV banking roll
+      scratch.lookMat.lookAt(camera.position, scratch.smoothLook, scratch.worldUp);
+      scratch.targetQuat.setFromRotationMatrix(scratch.lookMat);
+
+      const lateralCurve = scratch.curvature.dot(scratch.camRight);
+      const targetBank = THREE.MathUtils.clamp(
+        -lateralCurve * (0.28 + absVel * 0.45) - vel * 0.055 - smoothPtrX.current * 0.045,
+        -0.22,
+        0.22
+      );
+      smoothBankRef.current = THREE.MathUtils.lerp(smoothBankRef.current, targetBank, dt * 6.5);
+
+      if (returnBlendRef.current < 0.99) {
+        camera.quaternion.slerp(scratch.targetQuat, Math.min(1, dt * 5.5));
+      } else {
+        camera.quaternion.copy(scratch.targetQuat);
+        camera.rotateZ(smoothBankRef.current);
+      }
+
+      // Dynamic Dolly Zoom FOV modulation (42° -> 56° desktop on rapid scroll)
+      if (camera instanceof THREE.PerspectiveCamera) {
+        const baseFov = perf.isMobile ? perf.cameraFov : 42;
+        const maxBoost = perf.isMobile ? 10 : 14;
+        const targetFov = baseFov + Math.min(1, absVel * 0.85) * maxBoost;
+        const nextFov = THREE.MathUtils.lerp(currentFovRef.current, targetFov, dt * 6.0);
+        if (Math.abs(nextFov - currentFovRef.current) > 0.015) {
+          currentFovRef.current = nextFov;
+          camera.fov = nextFov;
+          camera.updateProjectionMatrix();
+        }
       }
     }
 
-    // Continuously shift volumetric accent & rim lights along the camera corridor
+    // 4. Continuously track volumetric lights along active look focus with 3-theme color sync
     if (accentLightRef.current) {
       accentLightRef.current.position.set(
         scratch.smoothLook.x + 4.4,
         scratch.smoothLook.y + 3.8,
         scratch.smoothLook.z + 4.4
       );
-      if (p > 0.42 && p < 0.68) {
-        scratch.activeCol.lerpColors(scratch.solarCol, scratch.craterCol, 0.48);
-      } else if (p >= 0.85) {
-        scratch.activeCol.lerpColors(scratch.solarCol, scratch.goldCol, 0.62);
-      } else {
-        scratch.activeCol.copy(scratch.solarCol);
+      scratch.accentCol.set(theme.lightA);
+      if (p > 0.42 && p < 0.68 && theme.id === 'obsidian') {
+        scratch.craterCol.set(theme.craterAccent);
+        scratch.accentCol.lerp(scratch.craterCol, 0.42);
       }
-      accentLightRef.current.color.lerp(scratch.activeCol, dt * 4);
+      accentLightRef.current.color.lerp(scratch.accentCol, dt * 4.5);
     }
 
     if (rimLightRef.current) {
@@ -314,15 +449,49 @@ export default function CameraRig({ perf }: CameraRigProps) {
         scratch.smoothLook.y - 2.2,
         scratch.smoothLook.z + 3.2
       );
+      scratch.rimCol.set(theme.lightB);
+      rimLightRef.current.color.lerp(scratch.rimCol, dt * 4.5);
+    }
+
+    // 5. Project 3D world-space hotspot anchors -> 2D screen coordinates for SVG Leader Lines (0 React re-renders)
+    const halfW = size.width * 0.5;
+    const halfH = size.height * 0.5;
+    for (let i = 0; i < CALLOUT_IDS.length; i++) {
+      const id = CALLOUT_IDS[i];
+      const worldPt = spatialState.dynamicAnchors[id];
+      const out = spatialState.projectedCallouts[id];
+      scratch.projVec.copy(worldPt).project(camera);
+
+      const inFront = scratch.projVec.z >= -1 && scratch.projVec.z <= 1;
+      const sx = scratch.projVec.x * halfW + halfW;
+      const sy = -scratch.projVec.y * halfH + halfH;
+      const inBounds = sx > -40 && sx < size.width + 40 && sy > -40 && sy < size.height + 40;
+
+      out.x = sx;
+      out.y = sy;
+      out.visible = inFront && inBounds;
     }
   });
 
   return (
     <>
-      <ambientLight intensity={0.26} color="#E8E6E1" />
-      <directionalLight position={[6, 12, 8]} intensity={1.15} color="#FFF4E0" />
+      <ambientLight ref={ambientLightRef} intensity={0.28} color="#FFFFFF" />
+      <directionalLight position={[6, 12, 8]} intensity={1.25} color="#FFF8EC" />
       <pointLight ref={accentLightRef} intensity={16} distance={26} decay={1.6} color="#FF4D00" />
       <pointLight ref={rimLightRef} intensity={11} distance={24} decay={1.6} color="#D4AF37" />
+
+      {/* Free-Orbit Inspect Mode Controls (Enabled via [INSPECT 3D] or `O` key; scrolling smoothly snaps back) */}
+      <OrbitControls
+        ref={orbitRef}
+        enabled={inspectMode}
+        enableDamping
+        dampingFactor={0.075}
+        enablePan={false}
+        enableZoom={false}
+        rotateSpeed={0.85}
+        minDistance={2.8}
+        maxDistance={15}
+      />
 
       {/* 340+ Velocity-Stretched Hyperspace Warp Light-Streaks */}
       <HyperspaceWarpStreaks perf={perf} />

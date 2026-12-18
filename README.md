@@ -1,27 +1,31 @@
-# OPEK // SPATIAL MONOLITH
+# OPEK // SPATIAL MONOLITH v3.0 PRODUCTION
 
 Continuous full-viewport 3D spatial web experience crafted by **Achmad Taufiqur Rachman (Taufiq // Opek)** in Next.js, React Three Fiber, Three.js, GLSL, `@react-three/postprocessing`, GSAP ScrollTrigger, and Lenis.
 
-## Aesthetic & Architecture — Obsidian & Solar Gold Spatial Monolith
+## v3.0 Production Features
 
-- **Palette**: Deep Obsidian Void (`#070709`), Liquid Chrome (`#E8E6E1`), Solar Amber / International Orange (`#FF4D00`), and Champagne Gold (`#D4AF37`).
-- **Continuous 5-Chamber `CatmullRomCurve3` Camera Flight** driven frame-accurately by **Lenis** + **GSAP `ScrollTrigger` (`scrub: 0.8`)**:
-  1. **Chamber 01 (`0% – 20%`) — Monolith Genesis**: 4-layer refractive gyroscopic monolith (`MeshTransmissionMaterial` with `ior={1.55}`, `chromaticAberration={0.06}`, `thickness={1.5}`) & splitting 3D perspective hero typography.
-  2. **Chamber 02 (`20% – 42%`) — Optical Dissection**: 110° camera spiral as the monolith radially explodes into 12 floating CAD components linked by glowing `#FF4D00` laser telemetry beams alongside floating obsidian-glass operator credentials & honors.
-  3. **Chamber 03 (`42% – 68%`) — Mt. Ijen 3D Caldera Twin**: Real-time procedural GLSL `2,386m ASL` caldera terrain with anti-aliased contour lines, turquoise acid crater lake shader, and animated 3D spline arcs for **IJEN-CARE** and **Smart-Node Logistics** (`waste.ijencare.my.id`).
-  4. **Chamber 04 (`68% – 88%`) — Architectural Artifacts Gallery**: Rotating circular helix of 4 interactive holographic glass monolith portals with custom GLSL refraction ripple shader, spring hover tilt, FM bell chimes, and slide-over architectural dossiers.
-  5. **Chamber 05 (`88% – 100%`) — Signal Beacon**: Zenith astrolabe beacon with expanding GLSL golden/solar radar waves, direct social/portfolio portals (`@OrangUwU`, `@okayopek`, `portfolioopek.vercel.app`), and `[REPLAY ORBIT ↑]`.
-- **Post-Processing & Interactive Physics**: High-threshold `Bloom` (`luminanceThreshold={0.85}`, `intensity={0.45}`), velocity-coupled dynamic `ChromaticAberration`, `Noise` film grain, `Vignette`, silky 3D Catmull-Rom cursor ribbon trail, and 1,200+ instanced micro-prisms with pointer force-field repulsion.
-- **Procedural Web Audio Soundscape**: Zero external audio files — ambient obsidian sub-bass drone modulated by scroll velocity, FM bell hover chimes, and low-pass hydraulic chamber sweeps.
+- **Free-Orbit `[INSPECT 3D]` Mode (`O`)**: Smoothly detaches from the `CatmullRomCurve3` flight spline into damped `OrbitControls` around the active chamber's focal point; scrolling or clicking `[RESUME ORBIT]` smoothly slerps/lerps back onto the spline with zero snap jumps.
+- **Projected 3D-to-2D SVG Leader Lines & Interactive 3D Hotspots**: Zero-re-render `useFrame` projection bridge anchoring razor-sharp SVG leader lines directly to the moving Plasma Core, Vernier Ring, clickable orbiting CAD satellites, and 4 interactive Mt. Ijen geographic pins (`PALTUDING BASECAMP`, `BLUE FIRE SECTOR`, `CRATER RIM — 2,386M`, `SMART-NODE HUB`) with quick camera fly-to presets (`CALDERA`, `CRATER DIVE`, `DVRP ROUTE`).
+- **Live 3-Palette Material & Shader Theme Switcher**: Instant real-time lighting, `<Lightformer>`, GLSL shader, PostFX, and CSS custom property switching across **`OBSIDIAN GOLD`**, **`BLUE FIRE`**, and **`ARCTIC TITANIUM`** light mode.
+- **Custom Hardware Magnetic Reticle Cursor**: Desktop-only GSAP `quickTo` crosshair reticle morphing into contextual pill badges (`[INSPECT]`, `[OPEN ↗]`, `[DRAG 360°]`, `[WARP]`, `[CMD+K]`).
+- **Artifacts Gallery Controls & Dossier v3**: Manual `Prev / Next` controls + pointer drag-to-rotate on the 4-slab helix, front-facing hover lock, inline animated SVG **System Architecture Flowcharts**, and `Prev / Next` project switching inside the slide-over dossier.
+- **Live Real-World Telemetry APIs & Dynamic SEO**:
+  - `/api/github` (`revalidate = 3600`) live `@OrangUwU` public repos, stars & top languages
+  - `/api/weather` (`revalidate = 900`) live Open-Meteo Banyuwangi & Kawah Ijen temperature, wind, and humidity
+  - Dynamic `opengraph-image.tsx`, `sitemap.ts`, `robots.ts`, and JSON-LD `Person` schema
+- **Spatial Command Palette (`Cmd+K` / `Ctrl+K`)**: Instant keyboard launcher for chambers, dossiers, themes, hardware modes, and operator CLI commands (`whoami`, `ijen`, `awards`, `copy email`).
 
 ## Keyboard Shortcuts
 
-- `W` — Toggle `[SOLID / CAD WIREFRAME]` mode across all 5 chambers
-- `M` — Toggle Procedural Web Audio Soundscape (`[AUDIO: ON / OFF]`)
+- `Cmd+K` / `Ctrl+K` — Open Spatial Command Palette
+- `O` — Toggle Free-Orbit `[INSPECT 3D]` mode
+- `W` — Toggle `[SOLID / CAD WIREFRAME]` mode
+- `M` — Toggle Procedural Web Audio Soundscape
 - `1`–`5` — Smooth camera warp to Chamber 01–05
-- `Esc` — Close open architectural dossier
+- `←` / `→` — Step between dossiers when drawer is open
+- `Esc` — Close palette, dossier, or exit inspect mode
 
-## Development & Production Build
+## Development & Build
 
 ```bash
 npm install
