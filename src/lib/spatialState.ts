@@ -187,7 +187,14 @@ export function getChamberIndex(progress: number): number {
   return 4;
 }
 
-type DiscreteEvent = 'chamber' | 'wireframe' | 'selectedProject' | 'hoveredProject' | 'audio';
+type DiscreteEvent =
+  | 'chamber'
+  | 'wireframe'
+  | 'selectedProject'
+  | 'hoveredProject'
+  | 'audio'
+  | 'webglReady'
+  | 'boot';
 type Listener = () => void;
 
 const listeners: Record<DiscreteEvent, Set<Listener>> = {
@@ -196,6 +203,8 @@ const listeners: Record<DiscreteEvent, Set<Listener>> = {
   selectedProject: new Set(),
   hoveredProject: new Set(),
   audio: new Set(),
+  webglReady: new Set(),
+  boot: new Set(),
 };
 
 /**
@@ -207,6 +216,10 @@ export const spatialState = {
   scrollProgress: 0,
   targetScrollProgress: 0,
   scrollVelocity: 0,
+  smoothVelocity: 0,
+
+  // Kinetic post-processing impulse (0..1, decays smoothly in PostFX useFrame)
+  postPulse: 0,
 
   // Pointer / touch tracking in NDC (-1..1) and world space
   pointerNdcX: 0,
@@ -220,6 +233,8 @@ export const spatialState = {
   wireframeMode: false,
   wireframeBlend: 0,
   audioEnabled: false,
+  webglReady: false,
+  bootComplete: false,
   hoveredProjectId: null as string | null,
   selectedProjectId: null as string | null,
 
@@ -237,9 +252,26 @@ export const spatialState = {
     listeners[event].forEach((fn) => fn());
   },
 
+  markWebGLReady(): void {
+    if (this.webglReady) return;
+    this.webglReady = true;
+    this.emit('webglReady');
+  },
+
+  markBootComplete(): void {
+    if (this.bootComplete) return;
+    this.bootComplete = true;
+    this.emit('boot');
+  },
+
+  triggerPostPulse(strength = 1.0): void {
+    this.postPulse = Math.max(this.postPulse, Math.min(1.25, strength));
+  },
+
   setActiveChamber(idx: number): void {
     if (this.activeChamber === idx) return;
     this.activeChamber = idx;
+    this.triggerPostPulse(1.0);
     this.emit('chamber');
   },
 

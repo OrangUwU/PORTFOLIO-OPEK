@@ -5,6 +5,7 @@ import { Box, Grid3X3, Volume2, VolumeX } from 'lucide-react';
 import { CHAMBERS, spatialState } from '@/lib/spatialState';
 import { soundEngine } from '@/lib/soundEngine';
 import { PerformanceTier } from '@/hooks/usePerformanceTier';
+import MagneticWrapper from '@/components/MagneticButton';
 
 interface TelemetryHudProps {
   perf: PerformanceTier;
@@ -77,6 +78,7 @@ export default function TelemetryHud({ perf }: TelemetryHudProps) {
 
   const handleToggleWireframe = () => {
     const next = spatialState.toggleWireframeMode();
+    spatialState.triggerPostPulse(0.75);
     soundEngine.playWireframeToggle(next);
   };
 
@@ -88,6 +90,7 @@ export default function TelemetryHud({ perf }: TelemetryHudProps) {
   const handleJumpChamber = (targetProgress: number, idx: number) => {
     soundEngine.playClick(true);
     soundEngine.playChamberSweep(idx);
+    spatialState.triggerPostPulse(1.0);
     spatialState.scrollToProgress?.(targetProgress);
   };
 
@@ -102,7 +105,7 @@ export default function TelemetryHud({ perf }: TelemetryHudProps) {
           <div className="pointer-events-auto monolith-glass rounded-full px-3 sm:px-4 py-1.5 sm:py-2 flex items-center gap-2.5">
             <span className="h-2 w-2 rounded-full bg-[#FF4D00] pulse-solar shrink-0" />
             <span className="font-mono text-[10px] sm:text-[11px] font-bold tracking-[0.18em] text-[#E8E6E1] whitespace-nowrap">
-              OPEK // MONOLITH
+              OPEK // MONOLITH <span className="text-[#FF4D00]">v2.0</span>
             </span>
             <span className="hidden md:inline-block h-3 w-[1px] bg-[#E8E6E1]/15" />
             <span className="hidden md:inline-block font-mono text-[10px] tracking-[0.12em] text-[#D4AF37]/90 tabular-nums whitespace-nowrap">
@@ -168,39 +171,40 @@ export default function TelemetryHud({ perf }: TelemetryHudProps) {
         </div>
       </header>
 
-      {/* Desktop Right-Edge Quick-Jump Chapter Scrubber */}
+      {/* Desktop Right-Edge Magnetic Quick-Jump Chapter Scrubber */}
       {!perf.isMobile ? (
         <nav
           aria-label="Spatial Chamber Navigation"
-          className="fixed right-5 top-1/2 -translate-y-1/2 z-40 flex flex-col items-end gap-3"
+          className="fixed right-5 top-1/2 -translate-y-1/2 z-40 flex flex-col items-end gap-2.5"
         >
           {CHAMBERS.map((item) => {
             const active = item.index === activeChamber;
             return (
-              <button
-                key={item.code}
-                type="button"
-                onClick={() => handleJumpChamber(item.scrollTarget, item.index)}
-                onMouseEnter={() => soundEngine.playHoverChime(0.85 + item.index * 0.08)}
-                className="group flex items-center gap-2.5 cursor-pointer py-0.5"
-              >
-                <span
-                  className={`font-mono text-[9px] tracking-[0.18em] transition-all duration-200 ${
-                    active
-                      ? 'opacity-100 text-[#E8E6E1] translate-x-0 font-bold'
-                      : 'opacity-0 group-hover:opacity-90 text-[#D4AF37] translate-x-2 group-hover:translate-x-0'
-                  }`}
+              <MagneticWrapper key={item.code} strength={0.42}>
+                <button
+                  type="button"
+                  onClick={() => handleJumpChamber(item.scrollTarget, item.index)}
+                  onMouseEnter={() => soundEngine.playHoverChime(0.85 + item.index * 0.08)}
+                  className="group flex items-center gap-2.5 cursor-pointer py-1 px-1"
                 >
-                  {item.code}
-                </span>
-                <span
-                  className={`block rounded-full transition-all duration-300 ${
-                    active
-                      ? 'w-3 h-3 bg-[#FF4D00] shadow-[0_0_12px_rgba(255,77,0,0.9)] ring-2 ring-[#D4AF37]/60'
-                      : 'w-2 h-2 bg-[#E8E6E1]/30 group-hover:bg-[#D4AF37] group-hover:scale-125'
-                  }`}
-                />
-              </button>
+                  <span
+                    className={`font-mono text-[9px] tracking-[0.18em] transition-all duration-200 ${
+                      active
+                        ? 'opacity-100 text-[#E8E6E1] translate-x-0 font-bold'
+                        : 'opacity-0 group-hover:opacity-90 text-[#D4AF37] translate-x-2 group-hover:translate-x-0'
+                    }`}
+                  >
+                    {item.code}
+                  </span>
+                  <span
+                    className={`block rounded-full transition-all duration-300 ${
+                      active
+                        ? 'w-3 h-3 bg-[#FF4D00] shadow-[0_0_12px_rgba(255,77,0,0.9)] ring-2 ring-[#D4AF37]/60'
+                        : 'w-2 h-2 bg-[#E8E6E1]/30 group-hover:bg-[#D4AF37] group-hover:scale-125'
+                    }`}
+                  />
+                </button>
+              </MagneticWrapper>
             );
           })}
         </nav>

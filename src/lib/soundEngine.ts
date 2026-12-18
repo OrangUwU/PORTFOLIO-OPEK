@@ -14,12 +14,15 @@ class SpatialSoundEngine {
   private enabled = false;
   private droneRunning = false;
 
-  // Ambient Drone Nodes
+  // Ambient Drone & Velocity-Mapped Warp Air Rush Nodes
   private droneMaster: GainNode | null = null;
   private droneFilter: BiquadFilterNode | null = null;
   private droneOscSub: OscillatorNode | null = null;
   private droneOscFifth: OscillatorNode | null = null;
   private droneOscShimmer: OscillatorNode | null = null;
+  private warpNoiseSrc: AudioBufferSourceNode | null = null;
+  private warpFilter: BiquadFilterNode | null = null;
+  private warpGain: GainNode | null = null;
   private noiseBuffer: AudioBuffer | null = null;
 
   private lastHoverAt = 0;
@@ -108,11 +111,32 @@ class SpatialSoundEngine {
     fifth.start();
     shimmer.start();
 
+    // Velocity-mapped bandpass air rush channel for hyperspace streak traversal
+    const warpSrc = ctx.createBufferSource();
+    warpSrc.buffer = this.getNoiseBuffer(ctx);
+    warpSrc.loop = true;
+
+    const warpFilter = ctx.createBiquadFilter();
+    warpFilter.type = 'bandpass';
+    warpFilter.frequency.value = 320;
+    warpFilter.Q.value = 1.9;
+
+    const warpGain = ctx.createGain();
+    warpGain.gain.value = 0.0001;
+
+    warpSrc.connect(warpFilter);
+    warpFilter.connect(warpGain);
+    warpGain.connect(ctx.destination);
+    warpSrc.start();
+
     this.droneFilter = filter;
     this.droneMaster = master;
     this.droneOscSub = sub;
     this.droneOscFifth = fifth;
     this.droneOscShimmer = shimmer;
+    this.warpNoiseSrc = warpSrc;
+    this.warpFilter = warpFilter;
+    this.warpGain = warpGain;
     this.droneRunning = true;
   }
 
@@ -141,21 +165,33 @@ class SpatialSoundEngine {
     } else if (this.droneMaster) {
       this.droneMaster.gain.cancelScheduledValues(now);
       this.droneMaster.gain.setTargetAtTime(0.0001, now, 0.18);
+      if (this.warpGain) {
+        this.warpGain.gain.cancelScheduledValues(now);
+        this.warpGain.gain.setTargetAtTime(0.0001, now, 0.12);
+      }
     }
 
     return this.enabled;
   }
 
-  /** Modulate ambient low-pass filter smoothly with Lenis scroll velocity (called inside rAF) */
+  /** Modulate ambient low-pass filter & hyperspace bandpass air rush smoothly with scroll velocity */
   public updateScrollModulation(scrollVelocity: number, scrollProgress: number): void {
     if (!this.enabled || !this.ctx || !this.droneFilter || !this.droneOscFifth) return;
-    const speed = Math.min(1, Math.abs(scrollVelocity) * 1.4);
+    const speed = Math.min(1.2, Math.abs(scrollVelocity) * 1.45);
     const baseFreq = 145 + scrollProgress * 110;
-    const targetCutoff = baseFreq + speed * 420;
+    const targetCutoff = baseFreq + speed * 440;
     const now = this.ctx.currentTime;
-    this.droneFilter.frequency.setTargetAtTime(targetCutoff, now, 0.08);
-    // Subtle pitch shimmer across chambers
+    this.droneFilter.frequency.setTargetAtTime(targetCutoff, now, 0.07);
     this.droneOscFifth.frequency.setTargetAtTime(82.41 + scrollProgress * 3.5, now, 0.2);
+
+    // Subtle velocity-mapped bandpass air rush while streaking through warp corridor
+    if (this.warpFilter && this.warpGain) {
+      const airStrength = Math.max(0, speed - 0.08);
+      const targetAirGain = Math.min(0.085, airStrength * airStrength * 0.075);
+      const targetAirFreq = 260 + airStrength * 1450;
+      this.warpFilter.frequency.setTargetAtTime(targetAirFreq, now, 0.06);
+      this.warpGain.gain.setTargetAtTime(Math.max(0.0001, targetAirGain), now, 0.08);
+    }
   }
 
   /** Crystalline FM bell harmonic tick on hover */
@@ -228,20 +264,24 @@ class SpatialSoundEngine {
     src.start(now);
     src.stop(now + 0.68);
 
-    // 2. Subtle chamber harmonic tone
-    const scaleNotes = [220, 261.63, 293.66, 329.63, 440];
-    const tone = ctx.createOscillator();
-    const tGain = ctx.createGain();
-    tone.type = 'triangle';
-    tone.frequency.setValueAtTime(scaleNotes[chamberIndex % scaleNotes.length], now + 0.04);
-    tGain.gain.setValueAtTime(0.0001, now + 0.04);
-    tGain.gain.linearRampToValueAtTime(0.045, now + 0.08);
-    tGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.55);
+    // 2. Crisp resonant harmonic arrival chime (luxury glassy fifth + octave shimmer)
+    const roots = [440, 493.88, 523.25, 587.33, 659.25];
+    const root = roots[chamberIndex % roots.length];
+    [1, 1.5, 2.0].forEach((ratio, idx) => {
+      const tone = ctx.createOscillator();
+      const tGain = ctx.createGain();
+      const t = now + 0.05 + idx * 0.035;
+      tone.type = idx === 0 ? 'triangle' : 'sine';
+      tone.frequency.setValueAtTime(root * ratio, t);
+      tGain.gain.setValueAtTime(0.0001, t);
+      tGain.gain.linearRampToValueAtTime(0.042 / (idx + 1), t + 0.012);
+      tGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.58 - idx * 0.08);
 
-    tone.connect(tGain);
-    tGain.connect(ctx.destination);
-    tone.start(now + 0.04);
-    tone.stop(now + 0.58);
+      tone.connect(tGain);
+      tGain.connect(ctx.destination);
+      tone.start(t);
+      tone.stop(t + 0.62);
+    });
   }
 
   /** Precision obsidian-glass click for portal open / jump */
@@ -295,6 +335,7 @@ class SpatialSoundEngine {
       this.droneOscSub?.stop();
       this.droneOscFifth?.stop();
       this.droneOscShimmer?.stop();
+      this.warpNoiseSrc?.stop();
       this.ctx?.close();
     } catch {
       // Ignore cleanup errors

@@ -11,6 +11,7 @@ import { soundEngine } from '@/lib/soundEngine';
 import TelemetryHud from '@/components/TelemetryHud';
 import HudOverlay from '@/components/HudOverlay';
 import ProjectDossierDrawer from '@/components/ProjectDossierDrawer';
+import BootShutter from '@/components/BootShutter';
 import WebGLErrorBoundary from '@/components/WebGLErrorBoundary';
 
 const SpatialWorld = dynamic(() => import('@/components/canvas/SpatialWorld'), {
@@ -51,9 +52,9 @@ export default function SpatialExperience() {
 
     const tickerFn = (time: number) => {
       lenis.raf(time * 1000);
-      // Smoothly decay velocity and modulate Web Audio spatial drone cutoff
+      // Smoothly decay velocity and modulate Web Audio spatial drone + warp air rush
       spatialState.scrollVelocity *= 0.92;
-      soundEngine.updateScrollModulation(spatialState.scrollVelocity, spatialState.scrollProgress);
+      soundEngine.updateScrollModulation(spatialState.smoothVelocity, spatialState.scrollProgress);
     };
     gsap.ticker.add(tickerFn);
     gsap.ticker.lagSmoothing(0);
@@ -140,6 +141,7 @@ export default function SpatialExperience() {
 
       if (key === 'w') {
         const next = spatialState.toggleWireframeMode();
+        spatialState.triggerPostPulse(0.75);
         soundEngine.playWireframeToggle(next);
       } else if (key === 'm') {
         const next = soundEngine.toggle();
@@ -152,6 +154,7 @@ export default function SpatialExperience() {
         const target = CHAMBERS[idx];
         if (target) {
           soundEngine.playChamberSweep(idx);
+          spatialState.triggerPostPulse(1.0);
           spatialState.scrollToProgress?.(target.scrollTarget);
         }
       }
@@ -172,6 +175,9 @@ export default function SpatialExperience() {
 
   return (
     <main className="relative w-full bg-[#070709] text-[#E8E6E1]">
+      {/* 2.0s Hardware Boot Calibration Shutter with #FF4D00 Optical Slit Reveal */}
+      <BootShutter />
+
       {/* Fixed Full-Viewport 100vw x 100vh WebGL Spatial World */}
       <div className="fixed inset-0 z-10 w-screen h-[100dvh]">
         <WebGLErrorBoundary>

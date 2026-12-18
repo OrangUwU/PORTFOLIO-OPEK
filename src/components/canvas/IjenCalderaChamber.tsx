@@ -48,6 +48,7 @@ const TERRAIN_FRAGMENT = /* glsl */ `
   uniform float uTime;
   uniform float uWireframe;
   uniform float uReveal;
+  uniform float uScanRadius;
 
   varying vec3 vLocalPos;
   varying vec3 vNormal;
@@ -58,16 +59,15 @@ const TERRAIN_FRAGMENT = /* glsl */ `
     vec3 L = normalize(vec3(0.5, 0.85, 0.42));
     float diff = clamp(dot(N, L), 0.0, 1.0);
 
-    // Obsidian volcanic rock -> dark titanium slope -> warm ash summit
-    vec3 obsidianRock = vec3(0.032, 0.035, 0.045);
-    vec3 basalt = vec3(0.11, 0.115, 0.125);
+    vec3 obsidianRock = vec3(0.03, 0.032, 0.042);
+    vec3 basalt = vec3(0.105, 0.11, 0.122);
     vec3 summitAsh = vec3(0.24, 0.21, 0.17);
 
     float hNorm = clamp((vElev + 0.35) / 2.75, 0.0, 1.0);
     vec3 baseCol = mix(obsidianRock, basalt, smoothstep(0.12, 0.65, hNorm));
     baseCol = mix(baseCol, summitAsh, smoothstep(0.65, 0.98, hNorm));
 
-    // Anti-aliased topographic contour isolines (#FF4D00 solar amber + #D4AF37 champagne gold)
+    // Anti-aliased topographic contour isolines
     float majorStep = 0.27;
     float minorStep = 0.0675;
     float majorD = abs(fract(vElev / majorStep - 0.5) - 0.5) / max(fwidth(vElev / majorStep), 0.0001);
@@ -75,32 +75,31 @@ const TERRAIN_FRAGMENT = /* glsl */ `
     float majorMask = 1.0 - min(majorD, 1.0);
     float minorMask = (1.0 - min(minorD, 1.0)) * 0.32;
 
-    // Expanding radial reconnaissance radar ring
+    // Synchronized 3D Radar Scan Wave illuminating elevation contours brilliantly in #FF4D00
     float rDist = length(vLocalPos.xz);
-    float scanR = mod(uTime * 1.6, 8.2);
-    float scanRing = smoothstep(0.28, 0.0, abs(rDist - scanR)) * (1.0 - scanR / 8.2);
+    float scanBand = smoothstep(0.62, 0.0, abs(rDist - uScanRadius)) * (1.0 - smoothstep(5.5, 7.6, uScanRadius));
+    float scanCore = smoothstep(0.16, 0.0, abs(rDist - uScanRadius)) * (1.0 - smoothstep(5.5, 7.6, uScanRadius));
 
     vec3 solar = vec3(1.0, 0.302, 0.0);
     vec3 gold = vec3(0.831, 0.686, 0.216);
     vec3 contourCol = mix(gold, solar, smoothstep(0.75, 2.1, vElev));
 
-    vec3 solidCol = baseCol * (0.35 + diff * 0.88);
-    // Boost contour intensity slightly so Bloom picks up high rim laser contours
-    solidCol += contourCol * (majorMask * 0.95 + minorMask * 0.24);
-    solidCol += solar * scanRing * 0.72;
+    vec3 solidCol = baseCol * (0.34 + diff * 0.88);
+    solidCol += contourCol * (majorMask * 0.88 + minorMask * 0.22);
+    // Contour flare right as the radar sonar wave sweeps across the ridges
+    solidCol += solar * (majorMask * scanBand * 2.1 + minorMask * scanBand * 0.95 + scanCore * 0.85);
 
     // CAD Wireframe grid mode blend
     float gx = abs(fract(vLocalPos.x * 1.8 - 0.5) - 0.5) / max(fwidth(vLocalPos.x * 1.8), 0.0001);
     float gz = abs(fract(vLocalPos.z * 1.8 - 0.5) - 0.5) / max(fwidth(vLocalPos.z * 1.8), 0.0001);
     float cadGrid = 1.0 - min(min(gx, gz), 1.0);
     vec3 cadCol = vec3(0.02, 0.022, 0.028)
-      + gold * cadGrid * 0.58
-      + solar * majorMask * 1.18
-      + solar * scanRing * 0.8;
+      + gold * cadGrid * 0.56
+      + solar * majorMask * (1.15 + scanBand * 1.4)
+      + solar * scanCore * 0.95;
 
     vec3 col = mix(solidCol, cadCol, uWireframe);
 
-    // Radial edge fade seamlessly into obsidian void
     float edgeFade = 1.0 - smoothstep(4.8, 6.4, max(abs(vLocalPos.x), abs(vLocalPos.z)));
     col *= edgeFade * uReveal;
 
@@ -111,14 +110,17 @@ const TERRAIN_FRAGMENT = /* glsl */ `
 const LAKE_VERTEX = /* glsl */ `
   varying vec2 vUv;
   varying vec3 vPos;
+  varying vec3 vWorldPos;
   uniform float uTime;
 
   void main() {
     vUv = uv;
     vec3 p = position;
-    p.y += sin(p.x * 4.2 + uTime * 1.4) * 0.014 + cos(p.z * 4.8 - uTime * 1.1) * 0.014;
+    p.y += sin(p.x * 4.5 + uTime * 1.6) * 0.016 + cos(p.z * 5.2 - uTime * 1.25) * 0.016;
     vPos = p;
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+    vec4 wp = modelMatrix * vec4(p, 1.0);
+    vWorldPos = wp.xyz;
+    gl_Position = projectionMatrix * viewMatrix * wp;
   }
 `;
 
@@ -127,44 +129,132 @@ const LAKE_FRAGMENT = /* glsl */ `
   uniform float uReveal;
   varying vec2 vUv;
   varying vec3 vPos;
+  varying vec3 vWorldPos;
 
   void main() {
     vec2 centered = vUv * 2.0 - 1.0;
     float r = length(centered);
 
+    // Multi-layered shimmering liquid ripples + approximate perturbed surface normal
+    float rx = cos(vPos.x * 8.5 + uTime * 2.0) * 0.14 + sin((vPos.x + vPos.z) * 14.0 - uTime * 2.6) * 0.08;
+    float rz = sin(vPos.z * 7.8 - uTime * 1.7) * 0.14 + cos((vPos.x - vPos.z) * 13.0 + uTime * 2.2) * 0.08;
+    vec3 N = normalize(vec3(rx, 1.0, rz));
+    vec3 V = normalize(cameraPosition - vWorldPos);
+    vec3 L = normalize(vec3(0.45, 0.78, 0.42));
+    vec3 R = reflect(-L, N);
+
+    float spec = pow(max(dot(R, V), 0.0), 28.0);
+    float fresnel = pow(1.0 - max(dot(N, V), 0.0), 3.0);
+
     float w1 = sin(vPos.x * 6.5 + uTime * 1.6) * cos(vPos.z * 5.8 - uTime * 1.3);
     float w2 = sin((vPos.x - vPos.z) * 10.5 + uTime * 2.1) * 0.5;
-    float caustic = smoothstep(0.18, 0.92, (w1 + w2) * 0.5 + 0.5);
+    float caustic = smoothstep(0.15, 0.92, (w1 + w2) * 0.5 + 0.5);
 
-    vec3 deepTeal = vec3(0.01, 0.28, 0.36);
+    vec3 deepTeal = vec3(0.01, 0.26, 0.35);
     vec3 acidTurquoise = vec3(0.0, 0.875, 0.784);
-    vec3 luminousShore = vec3(0.42, 0.98, 0.88);
+    vec3 luminousShore = vec3(0.48, 0.99, 0.90);
+    vec3 goldGlint = vec3(1.0, 0.88, 0.62);
 
-    vec3 col = mix(deepTeal, acidTurquoise, clamp(0.42 + caustic * 0.58 - r * 0.22, 0.0, 1.0));
-    float shore = smoothstep(0.68, 0.96, r);
-    col = mix(col, luminousShore, shore * 0.6);
+    vec3 col = mix(deepTeal, acidTurquoise, clamp(0.42 + caustic * 0.58 - r * 0.2, 0.0, 1.0));
+    col = mix(col, luminousShore, smoothstep(0.66, 0.96, r) * 0.62);
+    col += goldGlint * spec * 1.35;
+    col += vec3(0.35, 0.96, 0.90) * fresnel * 0.55;
 
-    gl_FragColor = vec4(col * (0.95 + caustic * 0.25) * uReveal, 0.92 * uReveal);
+    gl_FragColor = vec4(col * (0.95 + caustic * 0.25) * uReveal, 0.94 * uReveal);
+  }
+`;
+
+const VAPOR_VERTEX = /* glsl */ `
+  varying vec2 vUv;
+  void main() {
+    vUv = uv;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  }
+`;
+
+const VAPOR_FRAGMENT = /* glsl */ `
+  uniform float uTime;
+  uniform float uReveal;
+  uniform float uPhase;
+  varying vec2 vUv;
+
+  float wispNoise(vec2 p) {
+    float a = sin(p.x * 3.8 + uTime * 0.45 + uPhase) * cos(p.y * 4.4 - uTime * 0.85);
+    float b = sin(p.x * 7.5 - p.y * 6.2 - uTime * 1.15) * 0.5;
+    float c = cos((p.x + p.y) * 11.0 - uTime * 1.45 + uPhase) * 0.25;
+    return (a + b + c) * 0.5 + 0.5;
+  }
+
+  void main() {
+    vec2 uv = vUv;
+    // Soft bell envelope horizontally & rising dissipation vertically
+    float horizFade = smoothstep(0.0, 0.35, uv.x) * (1.0 - smoothstep(0.65, 1.0, uv.x));
+    float vertFade = smoothstep(0.0, 0.22, uv.y) * pow(1.0 - uv.y, 1.45);
+
+    vec2 advect = vec2(uv.x * 1.6 + sin(uv.y * 3.5 - uTime * 0.7) * 0.16, uv.y * 1.5 - uTime * 0.22);
+    float n1 = wispNoise(advect);
+    float n2 = wispNoise(advect * 1.9 + vec2(0.4, -0.3));
+    float density = smoothstep(0.28, 0.88, n1 * 0.65 + n2 * 0.55);
+
+    // Backlit sulfur-amber & turquoise crater vapor tint
+    vec3 craterMist = vec3(0.32, 0.90, 0.86);
+    vec3 sulfurGlow = vec3(0.96, 0.72, 0.28);
+    vec3 col = mix(craterMist, sulfurGlow, smoothstep(0.2, 0.85, uv.y) * 0.58 + n2 * 0.22);
+
+    float alpha = horizFade * vertFade * density * 0.34 * uReveal;
+    if (alpha < 0.008) discard;
+    gl_FragColor = vec4(col, alpha);
+  }
+`;
+
+const SONAR_RING_VERTEX = /* glsl */ `
+  varying vec2 vUv;
+  void main() {
+    vUv = uv;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  }
+`;
+
+const SONAR_RING_FRAGMENT = /* glsl */ `
+  uniform float uAlpha;
+  varying vec2 vUv;
+
+  void main() {
+    float band = 1.0 - abs(vUv.y * 2.0 - 1.0);
+    float core = pow(band, 2.2);
+    vec3 col = mix(vec3(1.0, 0.302, 0.0), vec3(1.0, 0.82, 0.45), core * 0.5);
+    gl_FragColor = vec4(col * 1.65, core * uAlpha);
   }
 `;
 
 export default function IjenCalderaChamber({ perf }: IjenCalderaChamberProps) {
   const rootRef = useRef<THREE.Group>(null);
-  const droneARef = useRef<THREE.Mesh>(null);
-  const droneBRef = useRef<THREE.Mesh>(null);
-  const droneCRef = useRef<THREE.Mesh>(null);
+  const sonarRingRef = useRef<THREE.Mesh>(null);
+  const sonarDomeRef = useRef<THREE.Mesh>(null);
+  const packetARefs = useRef<(THREE.Mesh | null)[]>([]);
+  const packetBRefs = useRef<(THREE.Mesh | null)[]>([]);
 
   const {
     terrainGeo,
     terrainMat,
     lakeGeo,
     lakeMat,
+    vaporGeo,
+    vaporMats,
+    sonarRingGeo,
+    sonarRingMat,
+    sonarDomeGeo,
+    sonarDomeMat,
     routeCurveA,
     routeGeoA,
     routeMatA,
     routeCurveB,
     routeGeoB,
     routeMatB,
+    packetGeo,
+    packetMatA,
+    packetMatB,
+    packetMatC,
   } = useMemo(() => {
     const segs = perf.terrainSegments;
     const geo = new THREE.PlaneGeometry(13.2, 13.2, segs, segs);
@@ -186,6 +276,7 @@ export default function IjenCalderaChamber({ perf }: IjenCalderaChamberProps) {
         uTime: { value: 0 },
         uWireframe: { value: 0 },
         uReveal: { value: 1 },
+        uScanRadius: { value: 0 },
       },
     });
 
@@ -201,6 +292,51 @@ export default function IjenCalderaChamber({ perf }: IjenCalderaChamberProps) {
       },
     });
 
+    // Volumetric rising sulfur vapor plume planes (4 angled overlapping curtains above the lake)
+    const vGeo = new THREE.PlaneGeometry(3.2, 2.8);
+    const vMats = [0, 1.5, 3.1, 4.7].map(
+      (phase) =>
+        new THREE.ShaderMaterial({
+          vertexShader: VAPOR_VERTEX,
+          fragmentShader: VAPOR_FRAGMENT,
+          transparent: true,
+          depthWrite: false,
+          blending: THREE.AdditiveBlending,
+          side: THREE.DoubleSide,
+          uniforms: {
+            uTime: { value: 0 },
+            uReveal: { value: 1 },
+            uPhase: { value: phase },
+          },
+        })
+    );
+
+    // Expanding 3D Radar Scan Wave ring + faint translucent hemisphere dome
+    const sRingGeo = new THREE.CylinderGeometry(1.0, 1.0, 0.45, 64, 1, true);
+    const sRingMat = new THREE.ShaderMaterial({
+      vertexShader: SONAR_RING_VERTEX,
+      fragmentShader: SONAR_RING_FRAGMENT,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+      toneMapped: false,
+      uniforms: {
+        uAlpha: { value: 0.65 },
+      },
+    });
+
+    const sDomeGeo = new THREE.SphereGeometry(1.0, 32, 16, 0, Math.PI * 2, 0, Math.PI * 0.48);
+    const sDomeMat = new THREE.MeshBasicMaterial({
+      color: '#FF4D00',
+      transparent: true,
+      opacity: 0.06,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      wireframe: true,
+    });
+
     const terrainPt = (x: number, z: number, lift: number) =>
       new THREE.Vector3(x, sampleCalderaElevation(x, z) + lift, z);
 
@@ -213,12 +349,12 @@ export default function IjenCalderaChamber({ perf }: IjenCalderaChamberProps) {
       terrainPt(0.4, -2.2, 0.85),
       terrainPt(1.9, -0.7, 0.48),
     ]);
-    const tubeA = new THREE.TubeGeometry(curveA, 80, 0.032, 8, false);
+    const tubeA = new THREE.TubeGeometry(curveA, 80, 0.028, 8, false);
     const matA = new THREE.MeshBasicMaterial({
       color: '#FF5A12',
       toneMapped: false,
       transparent: true,
-      opacity: 0.88,
+      opacity: 0.82,
     });
 
     // Arc B: Smart-Node Logistics DVRP Routing Loop (waste.ijencare.my.id — Champagne Gold #D4AF37)
@@ -233,25 +369,42 @@ export default function IjenCalderaChamber({ perf }: IjenCalderaChamberProps) {
       ],
       true
     );
-    const tubeB = new THREE.TubeGeometry(curveB, 96, 0.024, 8, true);
+    const tubeB = new THREE.TubeGeometry(curveB, 96, 0.022, 8, true);
     const matB = new THREE.MeshBasicMaterial({
       color: '#F2C94C',
       toneMapped: false,
       transparent: true,
-      opacity: 0.75,
+      opacity: 0.7,
     });
+
+    // Elongated glowing data packet capsules traveling along splines
+    const pktGeo = new THREE.CapsuleGeometry(0.055, 0.24, 6, 12);
+    pktGeo.rotateX(Math.PI / 2); // align capsule length with local +Z for lookAt tangent tracking
+    const pktMatA = new THREE.MeshBasicMaterial({ color: '#FF6A20', toneMapped: false });
+    const pktMatB = new THREE.MeshBasicMaterial({ color: '#FFE066', toneMapped: false });
+    const pktMatC = new THREE.MeshBasicMaterial({ color: '#00F5D4', toneMapped: false });
 
     return {
       terrainGeo: geo,
       terrainMat: tMat,
       lakeGeo: lGeo,
       lakeMat: lMat,
+      vaporGeo: vGeo,
+      vaporMats: vMats,
+      sonarRingGeo: sRingGeo,
+      sonarRingMat: sRingMat,
+      sonarDomeGeo: sDomeGeo,
+      sonarDomeMat: sDomeMat,
       routeCurveA: curveA,
       routeGeoA: tubeA,
       routeMatA: matA,
       routeCurveB: curveB,
       routeGeoB: tubeB,
       routeMatB: matB,
+      packetGeo: pktGeo,
+      packetMatA: pktMatA,
+      packetMatB: pktMatB,
+      packetMatC: pktMatC,
     };
   }, [perf.terrainSegments]);
 
@@ -261,23 +414,45 @@ export default function IjenCalderaChamber({ perf }: IjenCalderaChamberProps) {
       terrainMat.dispose();
       lakeGeo.dispose();
       lakeMat.dispose();
+      vaporGeo.dispose();
+      vaporMats.forEach((m) => m.dispose());
+      sonarRingGeo.dispose();
+      sonarRingMat.dispose();
+      sonarDomeGeo.dispose();
+      sonarDomeMat.dispose();
       routeGeoA.dispose();
       routeMatA.dispose();
       routeGeoB.dispose();
       routeMatB.dispose();
+      packetGeo.dispose();
+      packetMatA.dispose();
+      packetMatB.dispose();
+      packetMatC.dispose();
     };
   }, [
     terrainGeo,
     terrainMat,
     lakeGeo,
     lakeMat,
+    vaporGeo,
+    vaporMats,
+    sonarRingGeo,
+    sonarRingMat,
+    sonarDomeGeo,
+    sonarDomeMat,
     routeGeoA,
     routeMatA,
     routeGeoB,
     routeMatB,
+    packetGeo,
+    packetMatA,
+    packetMatB,
+    packetMatC,
   ]);
 
   const scratchPos = useMemo(() => new THREE.Vector3(), []);
+  const scratchTan = useMemo(() => new THREE.Vector3(), []);
+  const scratchTarget = useMemo(() => new THREE.Vector3(), []);
 
   useFrame((state, rawDelta) => {
     const dt = Math.min(rawDelta, 0.05);
@@ -292,8 +467,13 @@ export default function IjenCalderaChamber({ perf }: IjenCalderaChamberProps) {
     const revealOut = 1 - THREE.MathUtils.clamp((p - 0.67) / 0.12, 0, 1);
     const reveal = revealIn * revealOut;
 
+    // Synchronized Radar Scan Radius (0.2 -> 7.6 units expanding continuously)
+    const scanRadius = 0.2 + ((t * 1.85) % 7.4);
+    const scanFade = (1 - Math.max(0, (scanRadius - 5.2) / 2.4)) * reveal;
+
     terrainMat.uniforms.uTime.value = t;
     terrainMat.uniforms.uReveal.value = reveal;
+    terrainMat.uniforms.uScanRadius.value = scanRadius;
     terrainMat.uniforms.uWireframe.value = THREE.MathUtils.lerp(
       terrainMat.uniforms.uWireframe.value,
       spatialState.wireframeMode ? 1 : 0,
@@ -303,22 +483,46 @@ export default function IjenCalderaChamber({ perf }: IjenCalderaChamberProps) {
     lakeMat.uniforms.uTime.value = t;
     lakeMat.uniforms.uReveal.value = reveal;
 
-    routeMatA.opacity = 0.88 * reveal;
-    routeMatB.opacity = 0.72 * reveal;
+    for (let i = 0; i < vaporMats.length; i++) {
+      vaporMats[i].uniforms.uTime.value = t;
+      vaporMats[i].uniforms.uReveal.value = reveal;
+    }
 
-    // Animated DVRP & Geotourism Telemetry Nodes cruising along 3D spline arcs
-    if (droneARef.current) {
-      routeCurveA.getPointAt((t * 0.11) % 1, scratchPos);
-      droneARef.current.position.copy(scratchPos);
+    if (sonarRingRef.current) {
+      sonarRingRef.current.scale.set(scanRadius, 1, scanRadius);
+      sonarRingMat.uniforms.uAlpha.value = scanFade * 0.72;
     }
-    if (droneBRef.current) {
-      routeCurveB.getPointAt((t * 0.075) % 1, scratchPos);
-      droneBRef.current.position.copy(scratchPos);
+    if (sonarDomeRef.current) {
+      sonarDomeRef.current.scale.set(scanRadius, scanRadius * 0.42, scanRadius);
+      sonarDomeMat.opacity = scanFade * 0.08;
     }
-    if (droneCRef.current) {
-      routeCurveB.getPointAt((t * 0.075 + 0.5) % 1, scratchPos);
-      droneCRef.current.position.copy(scratchPos);
-    }
+
+    routeMatA.opacity = 0.82 * reveal;
+    routeMatB.opacity = 0.7 * reveal;
+
+    // 4 glowing data packets streaming along IJEN-CARE mobility spline
+    packetARefs.current.forEach((mesh, idx) => {
+      if (!mesh) return;
+      const u = (t * 0.14 + idx * 0.25) % 1;
+      routeCurveA.getPointAt(u, scratchPos);
+      routeCurveA.getTangentAt(u, scratchTan);
+      mesh.position.copy(scratchPos);
+      scratchTarget.copy(scratchPos).add(scratchTan);
+      mesh.lookAt(scratchTarget);
+      mesh.scale.setScalar(0.85 + Math.sin(t * 6 + idx) * 0.18);
+    });
+
+    // 4 glowing data packets orbiting along Smart-Node Logistics DVRP loop
+    packetBRefs.current.forEach((mesh, idx) => {
+      if (!mesh) return;
+      const u = (t * 0.095 + idx * 0.25) % 1;
+      routeCurveB.getPointAt(u, scratchPos);
+      routeCurveB.getTangentAt(u, scratchTan);
+      mesh.position.copy(scratchPos);
+      scratchTarget.copy(scratchPos).add(scratchTan);
+      mesh.lookAt(scratchTarget);
+      mesh.scale.setScalar(0.85 + Math.cos(t * 5.5 + idx) * 0.16);
+    });
   });
 
   return (
@@ -326,26 +530,52 @@ export default function IjenCalderaChamber({ perf }: IjenCalderaChamberProps) {
       {/* Real-Time GLSL Mt. Ijen 3D Caldera Elevation Mesh */}
       <mesh geometry={terrainGeo} material={terrainMat} />
 
-      {/* Acidic Turquoise Crater Lake Basin */}
+      {/* Acidic Turquoise Crater Lake Basin with Specular Shimmer */}
       <mesh position={[0, 0.16, 0]} geometry={lakeGeo} material={lakeMat} />
+
+      {/* Volumetric Rising Sulfur Gas Plume Curtains above Crater Lake */}
+      <group position={[0.15, 1.45, -0.15]}>
+        {vaporMats.map((mat, idx) => (
+          <mesh
+            key={idx}
+            geometry={vaporGeo}
+            material={mat}
+            rotation={[0, (idx * Math.PI) / 4, 0]}
+          />
+        ))}
+      </group>
+
+      {/* Expanding 3D Radar Scan Wave (Ring + Wireframe Sonar Hemisphere) */}
+      <mesh ref={sonarRingRef} position={[0, 0.85, 0]} geometry={sonarRingGeo} material={sonarRingMat} />
+      <mesh ref={sonarDomeRef} position={[0, 0.2, 0]} geometry={sonarDomeGeo} material={sonarDomeMat} />
 
       {/* IJEN-CARE & Smart-Node DVRP 3D Spline Arcs */}
       <mesh geometry={routeGeoA} material={routeMatA} />
       <mesh geometry={routeGeoB} material={routeMatB} />
 
-      {/* Animated Luminous Fleet Telemetry Beacons */}
-      <mesh ref={droneARef}>
-        <sphereGeometry args={[0.11, 16, 16]} />
-        <meshBasicMaterial color="#FF661A" toneMapped={false} />
-      </mesh>
-      <mesh ref={droneBRef}>
-        <octahedronGeometry args={[0.11, 0]} />
-        <meshBasicMaterial color="#FFE066" toneMapped={false} />
-      </mesh>
-      <mesh ref={droneCRef}>
-        <octahedronGeometry args={[0.1, 0]} />
-        <meshBasicMaterial color="#00F5D4" toneMapped={false} />
-      </mesh>
+      {/* 4 Animated IJEN-CARE Mobility Data Packets */}
+      {[0, 1, 2, 3].map((idx) => (
+        <mesh
+          key={`pktA-${idx}`}
+          ref={(el) => {
+            packetARefs.current[idx] = el;
+          }}
+          geometry={packetGeo}
+          material={packetMatA}
+        />
+      ))}
+
+      {/* 4 Animated Smart-Node Logistics DVRP Data Packets */}
+      {[0, 1, 2, 3].map((idx) => (
+        <mesh
+          key={`pktB-${idx}`}
+          ref={(el) => {
+            packetBRefs.current[idx] = el;
+          }}
+          geometry={packetGeo}
+          material={idx % 2 === 0 ? packetMatB : packetMatC}
+        />
+      ))}
     </group>
   );
 }

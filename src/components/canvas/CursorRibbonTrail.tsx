@@ -265,8 +265,8 @@ export default function CursorRibbonTrail({ perf }: CursorRibbonTrailProps) {
     // Rebuild Catmull-Rom ribbon triangle strip facing camera
     const posAttr = ribbonGeo.attributes.position as THREE.BufferAttribute;
     const activeEnergy = Math.min(
-      1.3,
-      spatialState.pointerVelocity * 0.9 + Math.abs(spatialState.scrollVelocity) * 0.75 + 0.12
+      1.4,
+      spatialState.pointerVelocity * 0.9 + Math.abs(spatialState.smoothVelocity) * 0.85 + 0.14
     );
     ribbonEnergy.current = THREE.MathUtils.lerp(ribbonEnergy.current, activeEnergy, dt * 7);
     ribbonMat.uniforms.uEnergy.value = ribbonEnergy.current;
