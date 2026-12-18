@@ -1,0 +1,132 @@
+@import "tailwindcss";
+
+@theme inline {
+  --color-obsidian: #070709;
+  --color-obsidian-surface: #0E0E13;
+  --color-chrome: #E8E6E1;
+  --color-solar: #FF4D00;
+  --color-gold: #D4AF37;
+  --color-crater: #00DFC8;
+  --font-display: var(--font-space-grotesk), system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
+}
+
+:root {
+  --obsidian: #070709;
+  --chrome: #E8E6E1;
+  --solar: #FF4D00;
+  --gold: #D4AF37;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  background-color: #070709;
+  color: #E8E6E1;
+  font-family: var(--font-space-grotesk), system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  touch-action: pan-y;
+}
+
+html.lenis,
+html.lenis body {
+  height: auto;
+}
+
+body {
+  margin: 0;
+  padding: 0;
+  min-height: 100%;
+  overflow-x: hidden;
+  background-color: #070709;
+  color: #E8E6E1;
+  touch-action: pan-y;
+}
+
+/* Luxury Obsidian Glassmorphic HUD Panel */
+.monolith-glass {
+  background: linear-gradient(
+    145deg,
+    rgba(16, 16, 21, 0.78) 0%,
+    rgba(7, 7, 10, 0.68) 100%
+  );
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid rgba(232, 230, 225, 0.12);
+  box-shadow:
+    0 24px 64px -18px rgba(0, 0, 0, 0.8),
+    inset 0 1px 0 rgba(232, 230, 225, 0.12);
+}
+
+.monolith-glass-gold {
+  background: linear-gradient(
+    145deg,
+    rgba(20, 17, 13, 0.82) 0%,
+    rgba(8, 8, 11, 0.74) 100%
+  );
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(212, 175, 55, 0.28);
+  box-shadow:
+    0 28px 72px -18px rgba(0, 0, 0, 0.85),
+    0 0 28px -12px rgba(255, 77, 0, 0.25),
+    inset 0 1px 0 rgba(212, 175, 55, 0.22);
+}
+
+.spatial-layer {
+  will-change: transform, opacity;
+  transform-style: preserve-3d;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Subtle custom dark scrollbar for desktop browsers */
+::-webkit-scrollbar {
+  width: 5px;
+}
+
+::-webkit-scrollbar-track {
+  background: #070709;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 77, 0, 0.45);
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #FF4D00;
+}
+
+@keyframes pulse-solar {
+  0%, 100% {
+    opacity: 1;
+    box-shadow: 0 0 10px rgba(255, 77, 0, 0.85);
+  }
+  50% {
+    opacity: 0.45;
+    box-shadow: 0 0 4px rgba(255, 77, 0, 0.35);
+  }
+}
+
+.pulse-solar {
+  animation: pulse-solar 2.2s ease-in-out infinite;
+}
+
+@keyframes float-cue {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(5px);
+  }
+}
+
+.float-cue {
+  animation: float-cue 2s ease-in-out infinite;
+}

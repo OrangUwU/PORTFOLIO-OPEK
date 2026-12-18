@@ -1,0 +1,307 @@
+'use client';
+
+/**
+ * OPEK // SPATIAL MONOLITH — Procedural Luxury Web Audio Soundscape Engine
+ * Zero external audio assets: pure Web Audio API synthesis for:
+ *  - Warm obsidian sub-bass + champagne fifth ambient drone modulated by scroll velocity
+ *  - Crystalline FM bell harmonic chimes on hover
+ *  - Low-pass hydraulic chamber transition sweeps
+ *  - Metallic precision UI clicks & CAD mode toggles
+ */
+
+class SpatialSoundEngine {
+  private ctx: AudioContext | null = null;
+  private enabled = false;
+  private droneRunning = false;
+
+  // Ambient Drone Nodes
+  private droneMaster: GainNode | null = null;
+  private droneFilter: BiquadFilterNode | null = null;
+  private droneOscSub: OscillatorNode | null = null;
+  private droneOscFifth: OscillatorNode | null = null;
+  private droneOscShimmer: OscillatorNode | null = null;
+  private noiseBuffer: AudioBuffer | null = null;
+
+  private lastHoverAt = 0;
+
+  private ensureContext(): AudioContext | null {
+    if (typeof window === 'undefined') return null;
+    if (!this.ctx) {
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      if (!AudioCtx) return null;
+      this.ctx = new AudioCtx();
+    }
+    if (this.ctx.state === 'suspended') {
+      this.ctx.resume().catch(() => {});
+    }
+    return this.ctx;
+  }
+
+  private getNoiseBuffer(ctx: AudioContext): AudioBuffer {
+    if (this.noiseBuffer && this.noiseBuffer.sampleRate === ctx.sampleRate) {
+      return this.noiseBuffer;
+    }
+    const len = Math.floor(ctx.sampleRate * 1.2);
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    // Soft pink-ish noise profile
+    let b0 = 0;
+    let b1 = 0;
+    let b2 = 0;
+    for (let i = 0; i < len; i++) {
+      const white = Math.random() * 2 - 1;
+      b0 = 0.997 * b0 + white * 0.029;
+      b1 = 0.985 * b1 + white * 0.032;
+      b2 = 0.95 * b2 + white * 0.048;
+      data[i] = (b0 + b1 + b2 + white * 0.08) * 1.2;
+    }
+    this.noiseBuffer = buf;
+    return buf;
+  }
+
+  private startDrone(ctx: AudioContext): void {
+    if (this.droneRunning) return;
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.value = 175;
+    filter.Q.value = 1.6;
+
+    const master = ctx.createGain();
+    master.gain.setValueAtTime(0.0001, ctx.currentTime);
+    master.gain.exponentialRampToValueAtTime(0.085, ctx.currentTime + 1.1);
+
+    // Warm A1 (55 Hz) sub-obsidian fundamental
+    const sub = ctx.createOscillator();
+    sub.type = 'sine';
+    sub.frequency.value = 55;
+    const subGain = ctx.createGain();
+    subGain.gain.value = 0.72;
+
+    // Champagne Fifth E2 (82.41 Hz) warm sawtooth
+    const fifth = ctx.createOscillator();
+    fifth.type = 'sawtooth';
+    fifth.frequency.value = 82.41;
+    const fifthGain = ctx.createGain();
+    fifthGain.gain.value = 0.22;
+
+    // Harmonic A2 (110.35 Hz slightly detuned) luxury resonance
+    const shimmer = ctx.createOscillator();
+    shimmer.type = 'triangle';
+    shimmer.frequency.value = 110.35;
+    const shimmerGain = ctx.createGain();
+    shimmerGain.gain.value = 0.16;
+
+    sub.connect(subGain);
+    subGain.connect(filter);
+    fifth.connect(fifthGain);
+    fifthGain.connect(filter);
+    shimmer.connect(shimmerGain);
+    shimmerGain.connect(filter);
+
+    filter.connect(master);
+    master.connect(ctx.destination);
+
+    sub.start();
+    fifth.start();
+    shimmer.start();
+
+    this.droneFilter = filter;
+    this.droneMaster = master;
+    this.droneOscSub = sub;
+    this.droneOscFifth = fifth;
+    this.droneOscShimmer = shimmer;
+    this.droneRunning = true;
+  }
+
+  public isEnabled(): boolean {
+    return this.enabled;
+  }
+
+  public toggle(): boolean {
+    return this.setEnabled(!this.enabled);
+  }
+
+  public setEnabled(next: boolean): boolean {
+    this.enabled = next;
+    const ctx = this.ensureContext();
+    if (!ctx) return this.enabled;
+
+    const now = ctx.currentTime;
+    if (next) {
+      if (!this.droneRunning) {
+        this.startDrone(ctx);
+      } else if (this.droneMaster) {
+        this.droneMaster.gain.cancelScheduledValues(now);
+        this.droneMaster.gain.setTargetAtTime(0.085, now, 0.25);
+      }
+      this.playHoverChime(1.0);
+    } else if (this.droneMaster) {
+      this.droneMaster.gain.cancelScheduledValues(now);
+      this.droneMaster.gain.setTargetAtTime(0.0001, now, 0.18);
+    }
+
+    return this.enabled;
+  }
+
+  /** Modulate ambient low-pass filter smoothly with Lenis scroll velocity (called inside rAF) */
+  public updateScrollModulation(scrollVelocity: number, scrollProgress: number): void {
+    if (!this.enabled || !this.ctx || !this.droneFilter || !this.droneOscFifth) return;
+    const speed = Math.min(1, Math.abs(scrollVelocity) * 1.4);
+    const baseFreq = 145 + scrollProgress * 110;
+    const targetCutoff = baseFreq + speed * 420;
+    const now = this.ctx.currentTime;
+    this.droneFilter.frequency.setTargetAtTime(targetCutoff, now, 0.08);
+    // Subtle pitch shimmer across chambers
+    this.droneOscFifth.frequency.setTargetAtTime(82.41 + scrollProgress * 3.5, now, 0.2);
+  }
+
+  /** Crystalline FM bell harmonic tick on hover */
+  public playHoverChime(pitchMult = 1): void {
+    if (!this.enabled) return;
+    const perfNow = performance.now();
+    if (perfNow - this.lastHoverAt < 65) return;
+    this.lastHoverAt = perfNow;
+
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+
+    const carrier = ctx.createOscillator();
+    const mod = ctx.createOscillator();
+    const modGain = ctx.createGain();
+    const env = ctx.createGain();
+
+    const baseFreq = 880 * pitchMult;
+    carrier.type = 'sine';
+    carrier.frequency.setValueAtTime(baseFreq, now);
+
+    // Metallic bell FM ratio (2.756 produces luxury glass/titanium overtone)
+    mod.type = 'sine';
+    mod.frequency.setValueAtTime(baseFreq * 2.756, now);
+    modGain.gain.setValueAtTime(baseFreq * 0.65, now);
+    modGain.gain.exponentialRampToValueAtTime(1, now + 0.22);
+
+    env.gain.setValueAtTime(0.0001, now);
+    env.gain.linearRampToValueAtTime(0.055, now + 0.006);
+    env.gain.exponentialRampToValueAtTime(0.0001, now + 0.34);
+
+    mod.connect(modGain);
+    modGain.connect(carrier.frequency);
+    carrier.connect(env);
+    env.connect(ctx.destination);
+
+    carrier.start(now);
+    mod.start(now);
+    carrier.stop(now + 0.36);
+    mod.stop(now + 0.36);
+  }
+
+  /** Low-pass hydraulic atmospheric sweep on chamber transition */
+  public playChamberSweep(chamberIndex: number): void {
+    if (!this.enabled) return;
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+
+    // 1. Filtered pink noise hydraulic whoosh
+    const src = ctx.createBufferSource();
+    src.buffer = this.getNoiseBuffer(ctx);
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.Q.setValueAtTime(2.6, now);
+    filter.frequency.setValueAtTime(160, now);
+    filter.frequency.exponentialRampToValueAtTime(640 + chamberIndex * 90, now + 0.24);
+    filter.frequency.exponentialRampToValueAtTime(180, now + 0.62);
+
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.085, now + 0.14);
+    gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.65);
+
+    src.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+    src.start(now);
+    src.stop(now + 0.68);
+
+    // 2. Subtle chamber harmonic tone
+    const scaleNotes = [220, 261.63, 293.66, 329.63, 440];
+    const tone = ctx.createOscillator();
+    const tGain = ctx.createGain();
+    tone.type = 'triangle';
+    tone.frequency.setValueAtTime(scaleNotes[chamberIndex % scaleNotes.length], now + 0.04);
+    tGain.gain.setValueAtTime(0.0001, now + 0.04);
+    tGain.gain.linearRampToValueAtTime(0.045, now + 0.08);
+    tGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.55);
+
+    tone.connect(tGain);
+    tGain.connect(ctx.destination);
+    tone.start(now + 0.04);
+    tone.stop(now + 0.58);
+  }
+
+  /** Precision obsidian-glass click for portal open / jump */
+  public playClick(high = false): void {
+    if (!this.enabled) return;
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(high ? 1320 : 620, now);
+    osc.frequency.exponentialRampToValueAtTime(high ? 520 : 180, now + 0.045);
+
+    gain.gain.setValueAtTime(0.06, now);
+    gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.05);
+
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.055);
+  }
+
+  /** CAD wireframe mode confirmation dual-tone */
+  public playWireframeToggle(wireframeOn: boolean): void {
+    if (!this.enabled) return;
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+
+    const freqs = wireframeOn ? [523.25, 783.99] : [783.99, 523.25];
+    freqs.forEach((f, idx) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      const t = now + idx * 0.05;
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(f, t);
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.linearRampToValueAtTime(0.05, t + 0.008);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.14);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.15);
+    });
+  }
+
+  public dispose(): void {
+    try {
+      this.droneOscSub?.stop();
+      this.droneOscFifth?.stop();
+      this.droneOscShimmer?.stop();
+      this.ctx?.close();
+    } catch {
+      // Ignore cleanup errors
+    }
+    this.droneRunning = false;
+    this.ctx = null;
+  }
+}
+
+export const soundEngine = new SpatialSoundEngine();
