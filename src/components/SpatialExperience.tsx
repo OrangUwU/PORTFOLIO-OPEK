@@ -1,18 +1,21 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import Lenis from 'lenis';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { usePerformanceTier } from '@/hooks/usePerformanceTier';
-import { CHAMBERS, getChamberIndex, spatialState } from '@/lib/spatialState';
+import { CHAMBERS, getChamberIndex, spatialState, ViewMode } from '@/lib/spatialState';
 import { soundEngine } from '@/lib/soundEngine';
 import TelemetryHud from '@/components/TelemetryHud';
 import HudOverlay from '@/components/HudOverlay';
 import SpatialCallouts from '@/components/SpatialCallouts';
+import Editorial2DView from '@/components/Editorial2DView';
 import ProjectDossierDrawer from '@/components/ProjectDossierDrawer';
 import CommandPalette from '@/components/CommandPalette';
+import DigitalNamecardModal from '@/components/DigitalNamecardModal';
+import ToastNotification from '@/components/ToastNotification';
 import MagneticCursor from '@/components/MagneticCursor';
 import BootShutter from '@/components/BootShutter';
 import WebGLErrorBoundary from '@/components/WebGLErrorBoundary';
@@ -39,9 +42,26 @@ function clamp(val: number, min: number, max: number): number {
 export default function SpatialExperience() {
   const perf = usePerformanceTier();
   const trackRef = useRef<HTMLDivElement>(null);
+  const [viewMode, setViewMode] = useState<ViewMode>(spatialState.viewMode);
 
-  // Master Lenis + GSAP ScrollTrigger (scrub: 0.8) continuous scroll timeline
   useEffect(() => {
+    return spatialState.subscribe('viewMode', () => {
+      setViewMode(spatialState.viewMode);
+    });
+  }, []);
+
+  // Automatically default to fast-read [2D VIEW] when user requests prefers-reduced-motion
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      spatialState.markBootComplete();
+      spatialState.setViewMode('2d');
+    }
+  }, []);
+
+  // Master Lenis + GSAP ScrollTrigger (scrub: 0.8) continuous scroll timeline (active in 3D Mode)
+  useEffect(() => {
+    if (viewMode !== '3d') return;
     gsap.registerPlugin(ScrollTrigger);
 
     const lenis = new Lenis({
@@ -54,7 +74,6 @@ export default function SpatialExperience() {
     const onLenisScroll = (e: { velocity: number }) => {
       ScrollTrigger.update();
       spatialState.scrollVelocity = clamp(e.velocity * 0.045, -3.5, 3.5);
-      // Scrolling while in Free-Orbit [INSPECT 3D] smoothly snaps back onto the spline!
       if (spatialState.inspectMode && Math.abs(e.velocity) > 0.35) {
         spatialState.setInspectMode(false);
       }
@@ -69,7 +88,7 @@ export default function SpatialExperience() {
     gsap.ticker.add(tickerFn);
     gsap.ticker.lagSmoothing(0);
 
-    const progressProxy = { value: 0 };
+    const progressProxy = { value: spatialState.scrollProgress };
     const scrollTween = gsap.to(progressProxy, {
       value: 1,
       ease: 'none',
@@ -97,7 +116,11 @@ export default function SpatialExperience() {
     };
 
     const syncScrollLock = () => {
-      if (spatialState.selectedProjectId || spatialState.commandPaletteOpen) {
+      if (
+        spatialState.selectedProjectId ||
+        spatialState.commandPaletteOpen ||
+        spatialState.qrModalOpen
+      ) {
         lenis.stop();
       } else {
         lenis.start();
@@ -105,17 +128,19 @@ export default function SpatialExperience() {
     };
     const unsubDrawer = spatialState.subscribe('selectedProject', syncScrollLock);
     const unsubPalette = spatialState.subscribe('palette', syncScrollLock);
+    const unsubQr = spatialState.subscribe('qrModal', syncScrollLock);
 
     return () => {
       unsubDrawer();
       unsubPalette();
+      unsubQr();
       spatialState.scrollToProgress = null;
       scrollTween.scrollTrigger?.kill();
       scrollTween.kill();
       gsap.ticker.remove(tickerFn);
       lenis.destroy();
     };
-  }, []);
+  }, [viewMode]);
 
   // Global Pointer / Touch Tracking + Keyboard Shortcuts (Cmd+K, O, W, M, 1-5, Esc)
   useEffect(() => {
@@ -140,7 +165,6 @@ export default function SpatialExperience() {
     const onKeyDown = (e: KeyboardEvent) => {
       const key = e.key.toLowerCase();
 
-      // Cmd+K / Ctrl+K opens/closes Spatial Command Palette globally
       if ((e.metaKey || e.ctrlKey) && key === 'k') {
         e.preventDefault();
         soundEngine.playClick(true);
@@ -151,10 +175,10 @@ export default function SpatialExperience() {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
       if (spatialState.commandPaletteOpen) return;
 
-      if (key === 'o') {
+      if (key === 'o' && spatialState.viewMode === '3d') {
         soundEngine.playClick(true);
         spatialState.toggleInspectMode();
-      } else if (key === 'w') {
+      } else if (key === 'w' && spatialState.viewMode === '3d') {
         const next = spatialState.toggleWireframeMode();
         spatialState.triggerPostPulse(0.75);
         soundEngine.playWireframeToggle(next);
@@ -162,7 +186,10 @@ export default function SpatialExperience() {
         const next = soundEngine.toggle();
         spatialState.setAudioEnabled(next);
       } else if (key === 'escape') {
-        if (spatialState.selectedProjectId) {
+        if (spatialState.qrModalOpen) {
+          soundEngine.playClick(false);
+          spatialState.setQrModalOpen(false);
+        } else if (spatialState.selectedProjectId) {
           soundEngine.playClick(false);
           spatialState.setSelectedProject(null);
         } else if (spatialState.inspectMode) {
@@ -171,7 +198,7 @@ export default function SpatialExperience() {
         } else if (spatialState.selectedCalloutId) {
           spatialState.setSelectedCallout(null);
         }
-      } else if (['1', '2', '3', '4', '5'].includes(key)) {
+      } else if (['1', '2', '3', '4', '5'].includes(key) && spatialState.viewMode === '3d') {
         const idx = Number(key) - 1;
         const target = CHAMBERS[idx];
         if (target) {
@@ -198,40 +225,53 @@ export default function SpatialExperience() {
 
   return (
     <main className="relative w-full text-[var(--theme-ink)]" style={{ backgroundColor: 'var(--theme-bg)' }}>
-      {/* 2.0s Hardware Boot Shutter with #FF4D00 Optical Slit Reveal (Session-Cached) */}
-      <BootShutter />
+      {/* 2.0s Optical Slit Boot Shutter (Session-Cached, skipped in 2D reduced-motion mode) */}
+      {viewMode === '3d' && <BootShutter />}
 
-      {/* Fixed Full-Viewport 100vw x 100dvh WebGL Spatial World */}
-      <div className="fixed inset-0 z-10 w-screen h-[100dvh]">
-        <WebGLErrorBoundary>
-          <SpatialWorld perf={perf} />
-        </WebGLErrorBoundary>
-      </div>
+      {viewMode === '3d' ? (
+        <>
+          {/* Fixed Full-Viewport 100vw x 100dvh WebGL Spatial World */}
+          <div className="fixed inset-0 z-10 w-screen h-[100dvh]">
+            <WebGLErrorBoundary>
+              <SpatialWorld perf={perf} />
+            </WebGLErrorBoundary>
+          </div>
 
-      {/* Projected 3D-to-2D SVG Leader Lines & Interactive 3D Hotspots */}
-      <SpatialCallouts />
+          {/* Projected 3D-to-2D SVG Leader Lines & Interactive 3D Hotspots */}
+          <SpatialCallouts />
 
-      {/* Continuous 3D Perspective Floating Spatial UI */}
-      <HudOverlay />
+          {/* Continuous 3D Perspective Floating Spatial UI */}
+          <HudOverlay />
 
-      {/* Minimalist Top Telemetry HUD + Theme Switcher + Inspect Toggle + Chapter Scrubber */}
+          {/* 600vh Continuous Scroll Track Driving Lenis + GSAP ScrollTrigger */}
+          <div
+            ref={trackRef}
+            aria-hidden="true"
+            className="relative z-0 w-full h-[600vh] pointer-events-none"
+          />
+        </>
+      ) : (
+        /* Fast-Read High-Contrast Swiss Editorial [2D VIEW] Portfolio */
+        <Editorial2DView />
+      )}
+
+      {/* Minimalist Top Telemetry HUD (Live WIB Clock, [2D VIEW], EN/ID, Theme, QR, Cmd+K) */}
       <TelemetryHud perf={perf} />
 
-      {/* Non-Clipped Slide-Over Architectural Dossier Drawer (with Prev/Next + SVG Flowchart) */}
+      {/* Deep Case Studies Slide-Over Architectural Dossier Drawer */}
       <ProjectDossierDrawer />
 
       {/* Spatial Command Palette (Cmd+K / Ctrl+K) */}
       <CommandPalette />
 
+      {/* Shareable Digital Operator Credential Card with Scannable QR PNG Export */}
+      <DigitalNamecardModal />
+
+      {/* Copy Link & Action Toast Notifications */}
+      <ToastNotification />
+
       {/* Desktop Custom Hardware Magnetic Crosshair Reticle Cursor */}
       <MagneticCursor />
-
-      {/* 600vh Continuous Scroll Track Driving Lenis + GSAP ScrollTrigger (0% -> 100%) */}
-      <div
-        ref={trackRef}
-        aria-hidden="true"
-        className="relative z-0 w-full h-[600vh] pointer-events-none"
-      />
     </main>
   );
 }

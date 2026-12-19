@@ -2,20 +2,26 @@
 
 import { useEffect, useState } from 'react';
 import {
+  AlertCircle,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
   Cpu,
   ExternalLink,
+  Image as ImageIcon,
   Layers,
+  Lightbulb,
   X,
 } from 'lucide-react';
 import {
   ArchitectureNode,
   ARTIFACT_PROJECTS,
   ArtifactProject,
-  spatialState,
-} from '@/lib/spatialState';
+  EvidenceSlot,
+  Locale,
+  UI_COPY,
+} from '@/data/portfolio';
+import { spatialState } from '@/lib/spatialState';
 import { soundEngine } from '@/lib/soundEngine';
 
 function GitHubIcon({ className }: { className?: string }) {
@@ -26,7 +32,6 @@ function GitHubIcon({ className }: { className?: string }) {
   );
 }
 
-/** Inline SVG System Architecture Flowchart with animated glowing data-flow links */
 function ArchitectureFlowchart({
   nodes,
   accent,
@@ -35,7 +40,7 @@ function ArchitectureFlowchart({
   accent: string;
 }) {
   return (
-    <div className="mt-5 rounded-xl theme-chip p-3">
+    <div className="mt-4 rounded-xl theme-chip p-3">
       <div className="flex items-center justify-between mb-2">
         <span className="inline-flex items-center gap-1.5 font-mono text-[9px] font-bold tracking-[0.18em] theme-primary">
           <Cpu className="w-3 h-3" />
@@ -50,7 +55,6 @@ function ArchitectureFlowchart({
         role="img"
         aria-label="System Architecture Flowchart"
       >
-        {/* Connecting animated signal lines */}
         {[0, 1, 2].map((i) => {
           const x1 = 114 + i * 144;
           const x2 = 148 + i * 144;
@@ -70,7 +74,6 @@ function ArchitectureFlowchart({
           );
         })}
 
-        {/* 4 Hardware Architecture Stage Nodes */}
         {nodes.slice(0, 4).map((node, idx) => {
           const x = 6 + idx * 144;
           return (
@@ -122,13 +125,68 @@ function ArchitectureFlowchart({
   );
 }
 
+function EvidenceCard({
+  slot,
+  accent,
+  locale,
+}: {
+  slot: EvidenceSlot;
+  accent: string;
+  locale: Locale;
+}) {
+  const [imgFailed, setImgFailed] = useState(false);
+
+  return (
+    <div className="rounded-xl theme-chip overflow-hidden">
+      <div className="aspect-[16/10] w-full bg-[#0B0B0F] relative flex items-center justify-center overflow-hidden border-b border-[var(--theme-glass-border)]">
+        {!imgFailed ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={slot.imagePath}
+            alt={slot.title[locale]}
+            onError={() => setImgFailed(true)}
+            className="w-full h-full object-cover"
+          />
+        ) : (
+          <div className="flex flex-col items-center justify-center p-4 text-center">
+            <ImageIcon className="w-6 h-6 mb-2 opacity-60" style={{ color: accent }} />
+            <div className="font-mono text-[10px] font-bold tracking-[0.18em] text-[#E8E6E1]">
+              {slot.code} // {slot.category[locale]}
+            </div>
+            <div className="font-mono text-[9.5px] text-[#E8E6E1]/55 mt-1 max-w-xs">
+              {slot.caption[locale]}
+            </div>
+          </div>
+        )}
+      </div>
+      <div className="p-3">
+        <div className="flex items-center justify-between gap-2 font-mono text-[9px] font-bold tracking-widest">
+          <span style={{ color: accent }}>{slot.category[locale]}</span>
+          <span className="theme-ink-dim">{slot.code}</span>
+        </div>
+        <div className="font-display text-xs sm:text-sm font-bold theme-ink mt-0.5">
+          {slot.title[locale]}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function ProjectDossierDrawer() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [locale, setLocale] = useState<Locale>(spatialState.locale);
+  const [activeTab, setActiveTab] = useState<'case' | 'evidence'>('case');
 
   useEffect(() => {
-    return spatialState.subscribe('selectedProject', () => {
+    const u1 = spatialState.subscribe('selectedProject', () => {
       setSelectedId(spatialState.selectedProjectId);
+      setActiveTab('case');
     });
+    const u2 = spatialState.subscribe('locale', () => setLocale(spatialState.locale));
+    return () => {
+      u1();
+      u2();
+    };
   }, []);
 
   const currentIdx = ARTIFACT_PROJECTS.findIndex((item) => item.id === selectedId);
@@ -144,7 +202,6 @@ export default function ProjectDossierDrawer() {
     spatialState.setSelectedProject(next.id);
   };
 
-  // Left / Right arrow switching while dossier drawer is open
   useEffect(() => {
     if (!project) return;
     const onKey = (e: KeyboardEvent) => {
@@ -163,6 +220,8 @@ export default function ProjectDossierDrawer() {
 
   if (!project) return null;
 
+  const copy = UI_COPY[locale];
+
   const handleClose = () => {
     soundEngine.playClick(false);
     spatialState.setSelectedProject(null);
@@ -178,10 +237,10 @@ export default function ProjectDossierDrawer() {
     >
       <aside
         onClick={(e) => e.stopPropagation()}
-        className="relative w-full max-w-xl h-full overflow-y-auto monolith-glass-gold border-l border-[var(--theme-glass-gold-border)] p-5 sm:p-8 flex flex-col justify-between gap-6"
+        className="relative w-full max-w-xl h-full overflow-y-auto monolith-glass-gold border-l border-[var(--theme-glass-gold-border)] p-5 sm:p-7 flex flex-col justify-between gap-6"
       >
         <div>
-          {/* Top Dossier Switcher + Close Bar */}
+          {/* Top Prev/Next Switcher + Close Bar */}
           <div className="flex items-center justify-between gap-2 pb-3 mb-4 border-b border-[var(--theme-glass-border)]">
             <div className="flex items-center gap-1.5">
               <button
@@ -228,68 +287,158 @@ export default function ProjectDossierDrawer() {
             <h3 className="font-display text-2xl sm:text-3xl font-bold theme-ink mt-1">
               {project.title}
             </h3>
-            <div className="font-mono text-[10px] tracking-[0.16em] theme-secondary mt-1">
-              {project.category}
+            <div className="font-mono text-[10px] tracking-[0.14em] theme-secondary mt-1">
+              {copy.roleLabel}: {project.role[locale]}
             </div>
           </div>
 
-          <p className="font-display text-sm sm:text-base font-medium theme-ink mt-4 leading-snug">
-            {project.tagline}
-          </p>
-          <p className="font-mono text-xs theme-ink-soft mt-2.5 leading-relaxed">
-            {project.description}
-          </p>
+          {/* Drawer Tabs: Case Study vs Evidence Gallery */}
+          <div className="mt-4 grid grid-cols-2 gap-1.5 rounded-xl theme-chip p-1">
+            <button
+              type="button"
+              onClick={() => {
+                soundEngine.playClick(false);
+                setActiveTab('case');
+              }}
+              className={`rounded-lg py-1.5 font-mono text-[9.5px] font-bold tracking-wider cursor-pointer transition-colors ${
+                activeTab === 'case' ? 'text-[#070709]' : 'theme-ink-dim hover:theme-ink'
+              }`}
+              style={{
+                backgroundColor: activeTab === 'case' ? 'var(--theme-primary)' : 'transparent',
+              }}
+            >
+              {copy.caseStudyTab}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                soundEngine.playClick(false);
+                setActiveTab('evidence');
+              }}
+              className={`rounded-lg py-1.5 font-mono text-[9.5px] font-bold tracking-wider cursor-pointer transition-colors ${
+                activeTab === 'evidence' ? 'text-[#070709]' : 'theme-ink-dim hover:theme-ink'
+              }`}
+              style={{
+                backgroundColor: activeTab === 'evidence' ? 'var(--theme-primary)' : 'transparent',
+              }}
+            >
+              {copy.evidenceTab}
+            </button>
+          </div>
 
-          {/* Inline SVG System Architecture Flowchart */}
-          <ArchitectureFlowchart nodes={project.architectureNodes} accent={project.accent} />
-
-          {/* Metrics Grid */}
-          <div className="grid grid-cols-3 gap-2.5 mt-4">
-            {project.metrics.map((m) => (
-              <div key={m.label} className="rounded-xl theme-chip p-3">
-                <div className="font-mono text-[9px] tracking-widest theme-ink-dim">
-                  {m.label}
+          {activeTab === 'case' ? (
+            <>
+              {/* Problem Statement */}
+              <div className="mt-4 rounded-xl theme-chip p-3.5">
+                <div className="font-mono text-[9px] font-bold tracking-[0.18em] theme-primary">
+                  {copy.problemLabel}
                 </div>
-                <div className="font-mono text-xs font-bold theme-primary mt-1">{m.value}</div>
+                <p className="font-mono text-[11px] theme-ink-soft mt-1.5 leading-relaxed">
+                  {project.problem[locale]}
+                </p>
               </div>
-            ))}
-          </div>
 
-          {/* Architectural Highlights */}
-          <div className="mt-5">
-            <div className="flex items-center gap-1.5 font-mono text-[10px] font-bold tracking-[0.18em] theme-primary mb-2.5">
-              <Layers className="w-3.5 h-3.5" />
-              ARCHITECTURAL HIGHLIGHTS
-            </div>
-            <ul className="space-y-2">
-              {project.highlights.map((line) => (
-                <li
-                  key={line}
-                  className="flex items-start gap-2.5 font-mono text-xs theme-ink-soft leading-relaxed"
-                >
-                  <CheckCircle2 className="w-4 h-4 theme-primary shrink-0 mt-0.5" />
-                  <span>{line}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
+              {/* Architecture Overview */}
+              <p className="font-mono text-xs theme-ink-soft mt-3 leading-relaxed">
+                {project.description[locale]}
+              </p>
 
-          {/* Tech Stack */}
-          <div className="mt-5">
-            <div className="font-mono text-[10px] font-bold tracking-[0.18em] theme-ink-dim mb-2">
-              SYSTEM STACK
+              {/* Inline SVG System Architecture Flowchart */}
+              <ArchitectureFlowchart nodes={project.architectureNodes} accent={project.accent} />
+
+              {/* Metrics Grid */}
+              <div className="grid grid-cols-3 gap-2 mt-4">
+                {project.metrics.map((m) => (
+                  <div key={m.label} className="rounded-xl theme-chip p-2.5">
+                    <div className="font-mono text-[8.5px] tracking-widest theme-ink-dim">
+                      {m.label}
+                    </div>
+                    <div className="font-mono text-[11px] font-bold theme-primary mt-0.5">
+                      {m.value}
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Key Features */}
+              <div className="mt-4">
+                <div className="flex items-center gap-1.5 font-mono text-[9.5px] font-bold tracking-[0.18em] theme-primary mb-2">
+                  <Layers className="w-3.5 h-3.5" />
+                  {copy.featuresLabel}
+                </div>
+                <ul className="space-y-1.5">
+                  {project.highlights.map((line) => (
+                    <li
+                      key={line.en}
+                      className="flex items-start gap-2 font-mono text-[11px] theme-ink-soft leading-relaxed"
+                    >
+                      <CheckCircle2 className="w-3.5 h-3.5 theme-primary shrink-0 mt-0.5" />
+                      <span>{line[locale]}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              {/* Technical Challenge & Solution ("Lessons Learned") */}
+              <div className="mt-4 grid grid-cols-1 gap-2.5">
+                <div className="rounded-xl theme-chip p-3 border-l-2 border-l-[#FF4D00]">
+                  <div className="flex items-center gap-1.5 font-mono text-[9px] font-bold tracking-[0.16em] text-[#FF4D00]">
+                    <AlertCircle className="w-3.5 h-3.5" />
+                    {copy.challengeLabel}
+                  </div>
+                  <p className="font-mono text-[11px] theme-ink-soft mt-1 leading-relaxed">
+                    {project.challenge[locale]}
+                  </p>
+                </div>
+
+                <div className="rounded-xl theme-chip p-3 border-l-2 border-l-[#00DFC8]">
+                  <div className="flex items-center gap-1.5 font-mono text-[9px] font-bold tracking-[0.16em] text-[#00DFC8]">
+                    <Lightbulb className="w-3.5 h-3.5" />
+                    {copy.solutionLabel}
+                  </div>
+                  <p className="font-mono text-[11px] theme-ink-soft mt-1 leading-relaxed">
+                    {project.solution[locale]}
+                  </p>
+                </div>
+              </div>
+
+              {/* Tech Stack */}
+              <div className="mt-4">
+                <div className="font-mono text-[9.5px] font-bold tracking-[0.18em] theme-ink-dim mb-2">
+                  SYSTEM STACK
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {project.stack.map((tech) => (
+                    <span
+                      key={tech}
+                      className="rounded-full theme-chip px-2.5 py-1 font-mono text-[10px]"
+                    >
+                      {tech}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            </>
+          ) : (
+            /* Evidence & Gallery Tab */
+            <div className="mt-4 space-y-3">
+              <p className="font-mono text-[11px] theme-ink-soft leading-relaxed">
+                {locale === 'en'
+                  ? 'Documentation slots curated for Kawah Ijen field interviews, National English Olympiad certificates, IoT hardware benches, and AVELORA GPGNSS XLI operations.'
+                  : 'Slot dokumentasi untuk foto wawancara lapangan Kawah Ijen, sertifikat Olimpiade Bahasa Inggris, uji perangkat IoT, dan dokumentasi AVELORA GPGNSS XLI.'}
+              </p>
+              <div className="grid grid-cols-1 gap-3">
+                {project.evidenceSlots.map((slot) => (
+                  <EvidenceCard
+                    key={slot.id}
+                    slot={slot}
+                    accent={project.accent}
+                    locale={locale}
+                  />
+                ))}
+              </div>
             </div>
-            <div className="flex flex-wrap gap-1.5">
-              {project.stack.map((tech) => (
-                <span
-                  key={tech}
-                  className="rounded-full theme-chip px-3 py-1 font-mono text-[10px]"
-                >
-                  {tech}
-                </span>
-              ))}
-            </div>
-          </div>
+          )}
         </div>
 
         {/* Direct Links Footer */}
@@ -303,7 +452,7 @@ export default function ProjectDossierDrawer() {
             className="flex-1 inline-flex items-center justify-center gap-2 rounded-xl text-[#070709] py-3 px-4 font-mono text-[11px] font-bold tracking-[0.16em] transition-opacity hover:opacity-90"
             style={{ backgroundColor: 'var(--theme-primary)' }}
           >
-            {project.liveLabel}
+            {project.liveLabel[locale]}
             <ExternalLink className="w-3.5 h-3.5" />
           </a>
           <a

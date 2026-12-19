@@ -5,9 +5,13 @@ import {
   Compass,
   Copy,
   Eye,
+  FileText,
+  Globe,
   Grid3X3,
   Layers,
+  LayoutList,
   Palette,
+  QrCode,
   Search,
   Terminal,
   Volume2,
@@ -20,6 +24,7 @@ import {
   ThemeId,
   THEMES,
 } from '@/lib/spatialState';
+import { OPERATOR_PROFILE, UI_COPY } from '@/data/portfolio';
 import { soundEngine } from '@/lib/soundEngine';
 import { useLiveTelemetry } from '@/hooks/useLiveTelemetry';
 
@@ -72,10 +77,13 @@ export default function CommandPalette() {
         keywords: `chamber warp ${ch.index + 1} ${ch.label} ${ch.code}`,
         icon: Compass,
         run: () => {
+          spatialState.setViewMode('3d');
           spatialState.setInspectMode(false);
           soundEngine.playChamberSweep(ch.index);
           spatialState.triggerPostPulse(1.0);
-          spatialState.scrollToProgress?.(ch.scrollTarget);
+          window.setTimeout(() => {
+            spatialState.scrollToProgress?.(ch.scrollTarget);
+          }, 25);
           spatialState.setCommandPaletteOpen(false);
         },
       });
@@ -85,10 +93,10 @@ export default function CommandPalette() {
     ARTIFACT_PROJECTS.forEach((proj, idx) => {
       list.push({
         id: `proj-${proj.id}`,
-        group: 'ARCHITECTURAL DOSSIERS',
+        group: 'CASE STUDIES',
         title: proj.code,
         subtitle: proj.category,
-        keywords: `project dossier ${proj.title} ${proj.stack.join(' ')}`,
+        keywords: `project dossier case study ${proj.title} ${proj.stack.join(' ')}`,
         icon: Layers,
         run: () => {
           soundEngine.playClick(true);
@@ -99,15 +107,103 @@ export default function CommandPalette() {
       });
     });
 
-    // 3. Live 3-Theme Shader Switcher
+    // 3. Modes, Language, CV & QR Namecard
+    list.push(
+      {
+        id: 'toggle-2d-view',
+        group: 'PORTFOLIO MODES',
+        title: 'Toggle [2D VIEW] Fast-Read Editorial Portfolio',
+        subtitle: 'Instant Swiss editorial layout with zero heavy 3D scroll',
+        keywords: '2d view fast read recruiter editorial light mode fallback',
+        icon: LayoutList,
+        run: () => {
+          soundEngine.playClick(true);
+          spatialState.toggleViewMode();
+          spatialState.setCommandPaletteOpen(false);
+        },
+      },
+      {
+        id: 'toggle-locale',
+        group: 'PORTFOLIO MODES',
+        title: 'Switch Language — EN / ID (English ↔ Bahasa Indonesia)',
+        subtitle: 'Instant bilingual translation across headlines, biodata & case studies',
+        keywords: 'language locale en id indonesia english translate',
+        icon: Globe,
+        run: () => {
+          soundEngine.playClick(true);
+          const next = spatialState.toggleLocale();
+          spatialState.showToast(
+            next === 'id' ? 'Bahasa diubah ke Indonesia (ID)' : 'Language switched to English (EN)'
+          );
+          spatialState.setCommandPaletteOpen(false);
+        },
+      },
+      {
+        id: 'open-cv',
+        group: 'QUICK ACTIONS',
+        title: 'Open CV — Print-Ready PDF Resume (/cv)',
+        subtitle: 'Open clean A4 Swiss CV with [Download CV / Print PDF]',
+        keywords: 'cv resume pdf print download',
+        icon: FileText,
+        run: () => {
+          soundEngine.playClick(true);
+          spatialState.setCommandPaletteOpen(false);
+          window.location.href = '/cv';
+        },
+      },
+      {
+        id: 'open-qr',
+        group: 'QUICK ACTIONS',
+        title: 'Open Digital Operator Credential Card (QR PNG)',
+        subtitle: 'Scannable QR code pointing to portfolioopek.vercel.app',
+        keywords: 'qr card namecard badge download share',
+        icon: QrCode,
+        run: () => {
+          soundEngine.playClick(true);
+          spatialState.setCommandPaletteOpen(false);
+          spatialState.setQrModalOpen(true);
+        },
+      },
+      {
+        id: 'copy-link',
+        group: 'QUICK ACTIONS',
+        title: 'Copy Link — Copy https://portfolioopek.vercel.app',
+        subtitle: 'Copy live portfolio URL directly to clipboard',
+        keywords: 'copy link url share clipboard email',
+        icon: Copy,
+        run: () => {
+          soundEngine.playClick(true);
+          navigator.clipboard?.writeText(OPERATOR_PROFILE.channels.portfolio).catch(() => {});
+          spatialState.showToast(UI_COPY[spatialState.locale].copiedToast);
+          spatialState.setCommandPaletteOpen(false);
+        },
+      },
+      {
+        id: 'open-github',
+        group: 'QUICK ACTIONS',
+        title: 'GitHub — Visit github.com/OrangUwU',
+        subtitle: github
+          ? `@${github.login} · ${github.publicRepos} Public Repos · ${github.totalStars} Stars`
+          : 'Open @OrangUwU GitHub profile',
+        keywords: 'github orangwu repo code',
+        icon: Terminal,
+        run: () => {
+          soundEngine.playClick(true);
+          window.open(OPERATOR_PROFILE.channels.github, '_blank', 'noopener,noreferrer');
+          spatialState.setCommandPaletteOpen(false);
+        },
+      }
+    );
+
+    // 4. Live 3-Theme Shader Switcher
     (['obsidian', 'bluefire', 'arctic'] as ThemeId[]).forEach((tId) => {
       const t = THEMES[tId];
       list.push({
         id: `theme-${tId}`,
-        group: 'SHADER & MATERIAL THEME',
+        group: 'SHADER THEME',
         title: `Theme: ${t.label}`,
         subtitle: t.isLight
-          ? 'Anodized Aluminum Light Mode (#ECEBE6 + #FF4D00)'
+          ? 'Anodized Aluminum Daylight (#ECEBE6 + #FF4D00)'
           : tId === 'bluefire'
             ? 'Kawah Ijen Abyssal Electric Cyan (#050911 + #00DFC8)'
             : 'Obsidian Void & Champagne Gold (#070709 + #FF4D00)',
@@ -121,26 +217,27 @@ export default function CommandPalette() {
       });
     });
 
-    // 4. Hardware Mode Toggles
+    // 5. Hardware 3D Modes
     list.push(
       {
         id: 'toggle-inspect',
-        group: 'HARDWARE MODES',
+        group: '3D CONTROLS',
         title: 'Toggle [INSPECT 3D] Free-Orbit Mode [O]',
         subtitle: 'Detach from spline to orbit 360° around the active chamber',
         keywords: 'inspect orbit free cam 3d mode',
         icon: Eye,
         run: () => {
           soundEngine.playClick(true);
+          spatialState.setViewMode('3d');
           spatialState.toggleInspectMode();
           spatialState.setCommandPaletteOpen(false);
         },
       },
       {
         id: 'toggle-cad',
-        group: 'HARDWARE MODES',
-        title: 'Toggle [SOLID / CAD WIREFRAME] Mode [W]',
-        subtitle: 'Switch all 3D shaders and terrain between solid & laser CAD wireframe',
+        group: '3D CONTROLS',
+        title: 'Toggle [CAD WIREFRAME] Mode [W]',
+        subtitle: 'Switch 3D shaders between solid titanium & CAD wireframe',
         keywords: 'wireframe cad solid shader grid',
         icon: Grid3X3,
         run: () => {
@@ -152,9 +249,9 @@ export default function CommandPalette() {
       },
       {
         id: 'toggle-audio',
-        group: 'HARDWARE MODES',
+        group: '3D CONTROLS',
         title: 'Toggle Procedural Spatial Audio [M]',
-        subtitle: 'Web Audio API ambient drone, warp rush & FM chimes',
+        subtitle: 'Web Audio API ambient drone, warp rush & harmonic chimes',
         keywords: 'audio sound mute synth dsp',
         icon: Volume2,
         run: () => {
@@ -165,20 +262,20 @@ export default function CommandPalette() {
       }
     );
 
-    // 5. Quick Operator Info Commands
+    // 6. Operator CLI Telemetry Commands
     list.push(
       {
         id: 'cmd-whoami',
         group: 'OPERATOR CLI',
-        title: 'whoami — Operator Identity & Credentials',
+        title: 'whoami — Operator Identity & Leadership',
         subtitle: 'Achmad Taufiqur Rachman (Taufiq // Opek) · SMAN 1 Giri Banyuwangi',
         keywords: 'whoami bio profile identity operator opek taufiq',
         icon: Terminal,
         run: () => {
           soundEngine.playHoverChime(1.1);
           setCliOutput(
-            `OPERATOR: Achmad Taufiqur Rachman (Taufiq // Opek) · Born July 16, 2009 · Banyuwangi (-8.2162°, 114.3725°)\nSCHOOL: SMAN 1 Giri Banyuwangi (XI-2 Saintek Arcanova, Rank #1 Grade 10, Class Secretary 1)\nEVENTS: Guest Star Coordinator — AVELORA GPGNSS XLI & Dies Natalis ke-53${
-              github ? `\nGITHUB: @${github.login} · ${github.publicRepos} Public Repos · ${github.totalStars} Stars` : ''
+            `OPERATOR: ${OPERATOR_PROFILE.fullName} (${OPERATOR_PROFILE.moniker}) · Born July 16, 2009 (17 y/o)\nSCHOOL: SMAN 1 Giri Banyuwangi — Class XI-2 Saintek (Arca Nova), Rank #1 Grade 10 (Sem 1 & 2), Class Secretary 1\nLEADERSHIP: Guest Star Coordinator — AVELORA GPGNSS XLI & Dies Natalis ke-53${
+              github ? `\nGITHUB LIVE: @${github.login} · ${github.publicRepos} Repos · ${github.totalStars} Stars` : ''
             }`
           );
         },
@@ -187,58 +284,30 @@ export default function CommandPalette() {
         id: 'cmd-ijen',
         group: 'OPERATOR CLI',
         title: 'ijen — Live Mt. Ijen & Banyuwangi Telemetry',
-        subtitle: '2,386m ASL · Crater pH 0.28 · Open-Meteo Live Atmospheric Feed',
+        subtitle: 'Open-Meteo live atmospheric telemetry + 2,386m ASL caldera',
         keywords: 'ijen weather caldera volcano banyuwangi temperature',
         icon: Terminal,
         run: () => {
           soundEngine.playHoverChime(1.2);
-          const ijenStr = weather
-            ? `KAWAH IJEN (-8.058, 114.242): ${weather.ijen.tempC}°C · Wind ${weather.ijen.windKmh} km/h · RH ${weather.ijen.humidityPct}% (${weather.ijen.condition})\nBANYUWANGI (-8.2162, 114.3725): ${weather.banyuwangi.tempC}°C · Wind ${weather.banyuwangi.windKmh} km/h · RH ${weather.banyuwangi.humidityPct}%`
-            : 'KAWAH IJEN (2,386m ASL): Lake pH 0.28 · Smart-Node DVRP Online (waste.ijencare.my.id)';
-          setCliOutput(ijenStr);
+          setCliOutput(
+            weather
+              ? `KAWAH IJEN (-8.058, 114.242): ${weather.ijen.tempC}°C · Wind ${weather.ijen.windKmh} km/h · RH ${weather.ijen.humidityPct}% (${weather.ijen.condition})\nBANYUWANGI (-8.2162, 114.3725): ${weather.banyuwangi.tempC}°C · Wind ${weather.banyuwangi.windKmh} km/h · RH ${weather.banyuwangi.humidityPct}%`
+              : 'KAWAH IJEN (2,386m ASL): Lake pH 0.28 · Smart-Node DVRP Online (waste.ijencare.my.id)'
+          );
         },
       },
       {
         id: 'cmd-awards',
         group: 'OPERATOR CLI',
-        title: 'awards — Verified Honors & Research',
-        subtitle: 'OPSI & SMA Jatim 2026 · IMPACT 2026 · IEFC 2026 · Nat. English Olympiad 2025',
+        title: 'awards — Verified Research & Competition Honors',
+        subtitle: 'OPSI & SMA Jatim 2026 · IMPACT FIKKIA 2026 · IEFC 2026 · English Olympiad 2025',
         keywords: 'awards honors research opsi impact iefc olympiad',
         icon: Terminal,
         run: () => {
           soundEngine.playHoverChime(1.3);
           setCliOutput(
-            '★ OPSI & SMA Jatim Awards 2026 — Lead Researcher ("Intervensi Digital Inklusif pada Ekosistem Geowisata Kawah Ijen")\n★ IMPACT 2026 Field Researcher · IEFC 2026 Systems Architect (waste.ijencare.my.id)\n★ National English Olympiad 2025 — Winner (90/100, 6th Place) & Finalist (87/100)\n★ SMAN 1 Giri Banyuwangi — Rank #1 Grade 10 (Semester 1 & 2)'
+            '★ OPSI & SMA Jatim Awards 2026 — Lead Researcher ("Intervensi Digital Inklusif pada Ekosistem Geowisata Kawah Ijen")\n★ IMPACT FIKKIA 2026 — Field Researcher (Kawah Ijen Multi-Stakeholder Communication Study)\n★ IEFC 2026 — Systems Architect (waste.ijencare.my.id)\n★ English Olympiad 2025 — Winner (90/100, 6th Place) & Finalist (87/100)'
           );
-        },
-      },
-      {
-        id: 'cmd-github',
-        group: 'OPERATOR CLI',
-        title: 'github — Live @OrangUwU Repository Telemetry',
-        subtitle: 'Public repos, total stars, top languages & latest active deployment',
-        keywords: 'github repos stars orangwu code git',
-        icon: Terminal,
-        run: () => {
-          soundEngine.playHoverChime(1.25);
-          const ghText = github
-            ? `GITHUB // @${github.login} (${github.live ? 'LIVE API' : 'CACHED'})\nPUBLIC REPOS: ${github.publicRepos} · TOTAL STARS: ${github.totalStars} · FOLLOWERS: ${github.followers}\nTOP STACK: ${github.topLanguages.join(' · ')}\nLATEST REPO: ${github.latestRepo} (${github.profileUrl})`
-            : 'GITHUB // @OrangUwU · https://github.com/OrangUwU';
-          setCliOutput(ghText);
-        },
-      },
-      {
-        id: 'cmd-copy-link',
-        group: 'OPERATOR CLI',
-        title: 'copy link — Copy Direct Portfolio & Contact URL',
-        subtitle: 'Copies portfolioopek.vercel.app & @OrangUwU / @okayopek contact bundle',
-        keywords: 'copy link email contact url clipboard share',
-        icon: Copy,
-        run: () => {
-          soundEngine.playClick(true);
-          const text = 'https://portfolioopek.vercel.app — Achmad Taufiqur Rachman (Opek) | GitHub: https://github.com/OrangUwU | IG: @okayopek';
-          navigator.clipboard?.writeText(text).catch(() => {});
-          setCliOutput('COPIED TO CLIPBOARD // https://portfolioopek.vercel.app · @OrangUwU · @okayopek');
         },
       }
     );
@@ -285,7 +354,7 @@ export default function CommandPalette() {
   return (
     <div
       onClick={closePalette}
-      className="fixed inset-0 z-[90] flex items-start justify-center pt-[12vh] px-4 bg-black/55 backdrop-blur-md"
+      className="fixed inset-0 z-[90] flex items-start justify-center pt-[11vh] px-4 bg-black/55 backdrop-blur-md"
       role="dialog"
       aria-modal="true"
       aria-label="OPEK Spatial Command Palette"
@@ -294,7 +363,6 @@ export default function CommandPalette() {
         onClick={(e) => e.stopPropagation()}
         className="w-full max-w-xl rounded-2xl monolith-glass-gold overflow-hidden shadow-[0_32px_90px_rgba(0,0,0,0.75)]"
       >
-        {/* Search Input Header */}
         <div className="flex items-center gap-3 px-4 py-3.5 border-b border-[var(--theme-glass-border)]">
           <Search className="w-4 h-4 theme-primary shrink-0" />
           <input
@@ -303,7 +371,7 @@ export default function CommandPalette() {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={handleKeyDown}
-            placeholder="Jump to chamber, enter alcove, switch theme, or type `whoami`, `ijen`, `awards`, `github`, `copy link`..."
+            placeholder="Jump chamber, switch [2D VIEW], EN/ID, open /cv, QR card, or type `whoami`, `ijen`, `awards`..."
             className="flex-1 min-w-0 bg-transparent font-mono text-xs theme-ink placeholder:opacity-45 outline-none"
           />
           <button
@@ -316,7 +384,6 @@ export default function CommandPalette() {
           </button>
         </div>
 
-        {/* Live CLI Output Drawer (when running whoami/ijen/awards/copy email) */}
         {cliOutput && (
           <div className="px-4 py-3 border-b border-[var(--theme-glass-border)] theme-chip font-mono text-[11px] leading-relaxed whitespace-pre-wrap">
             <div className="text-[9px] font-bold tracking-[0.18em] theme-primary mb-1">
@@ -326,7 +393,6 @@ export default function CommandPalette() {
           </div>
         )}
 
-        {/* Filtered Command List */}
         <div className="max-h-[52vh] overflow-y-auto p-2 space-y-1">
           {filtered.length === 0 ? (
             <div className="py-8 text-center font-mono text-xs theme-ink-dim">
@@ -368,7 +434,6 @@ export default function CommandPalette() {
           )}
         </div>
 
-        {/* Shortcut Hint Footer */}
         <div className="flex items-center justify-between px-4 py-2 border-t border-[var(--theme-glass-border)] font-mono text-[9px] tracking-wider theme-ink-dim">
           <span>↑↓ NAVIGATE · ↵ EXECUTE · ESC CLOSE</span>
           <span>[O] INSPECT · [W] CAD · [M] AUDIO</span>

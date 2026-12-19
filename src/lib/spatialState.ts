@@ -1,9 +1,19 @@
 'use client';
 
 import * as THREE from 'three';
+import {
+  ARTIFACT_PROJECTS,
+  ArtifactProject,
+  ArchitectureNode,
+  Locale,
+} from '@/data/portfolio';
+
+export { ARTIFACT_PROJECTS };
+export type { ArtifactProject, ArchitectureNode, Locale };
 
 export type ThemeId = 'obsidian' | 'bluefire' | 'arctic';
 export type IjenPresetId = 'caldera' | 'crater' | 'bluefire' | 'dvrp';
+export type ViewMode = '3d' | '2d';
 
 export interface ThemePalette {
   id: ThemeId;
@@ -139,166 +149,6 @@ export const CHAMBERS: ChamberMeta[] = [
   },
 ];
 
-export interface ArchitectureNode {
-  label: string;
-  sub: string;
-}
-
-export interface ArtifactProject {
-  id: string;
-  code: string;
-  title: string;
-  shortTitle: string;
-  category: string;
-  year: string;
-  accent: string;
-  alcoveMoodLabel: string;
-  tagline: string;
-  description: string;
-  highlights: string[];
-  stack: string[];
-  metrics: { label: string; value: string }[];
-  architectureNodes: ArchitectureNode[];
-  liveUrl: string;
-  liveLabel: string;
-  repoUrl: string;
-}
-
-export const ARTIFACT_PROJECTS: ArtifactProject[] = [
-  {
-    id: 'ijen-care',
-    code: '01 / IJEN-CARE',
-    title: 'IJEN-CARE',
-    shortTitle: 'IJEN-CARE',
-    category: 'GEOTOURISM & MOBILITY ARCHITECTURE',
-    year: '2026',
-    accent: '#00DFC8',
-    alcoveMoodLabel: 'ALCOVE 01 // CRATER TEAL',
-    tagline: 'Inclusive Geotourism & Real-Time Ride-Hailing Ecosystem for the Kawah Ijen Corridor',
-    description:
-      'An end-to-end inclusive geotourism and localized mobility platform connecting visitors, certified mountain guides, and Banyuwangi transport fleets. Architected for low-signal highland terrain with real-time Mapbox GL spatial tracking, live WebSocket dispatch, Midtrans payment clearing, and resilient local SQLite persistence.',
-    highlights: [
-      'Real-time Mapbox GL corridor telemetry & turn-by-turn Paltuding routing',
-      'Socket.io bidirectional driver/guide dispatch & safety beacon stream',
-      'Midtrans automated checkout & offline-capable SQLite trip ledger',
-    ],
-    stack: ['React Native Expo', 'Mapbox GL', 'Socket.io', 'Midtrans', 'SQLite', 'TypeScript'],
-    metrics: [
-      { label: 'DISPATCH', value: 'REAL-TIME WS' },
-      { label: 'PAYMENTS', value: 'MIDTRANS API' },
-      { label: 'RESILIENCE', value: 'OFFLINE SQLITE' },
-    ],
-    architectureNodes: [
-      { label: 'REACT NATIVE', sub: 'EXPO MOBILE' },
-      { label: 'SOCKET.IO', sub: 'LIVE DISPATCH' },
-      { label: 'MAPBOX GL', sub: 'IJEN CORRIDOR' },
-      { label: 'SQLITE / PAY', sub: 'MIDTRANS SYNC' },
-    ],
-    liveUrl: 'https://github.com/OrangUwU',
-    liveLabel: 'VIEW REPOSITORY @ORANGUWU',
-    repoUrl: 'https://github.com/OrangUwU',
-  },
-  {
-    id: 'smart-node',
-    code: '02 / SMART-NODE LOGISTICS',
-    title: 'SMART-NODE LOGISTICS',
-    shortTitle: 'SMART-NODE',
-    category: 'IOT ULTRASONIC TELEMETRY & DVRP',
-    year: '2026',
-    accent: '#FF4D00',
-    alcoveMoodLabel: 'ALCOVE 02 // SAFETY ORANGE',
-    tagline: 'Autonomous Geopark Waste Telemetry, DVRP Optimization & WhatsApp Cloud Dispatch',
-    description:
-      'A smart environmental logistics engine architected for IEFC 2026 and the Kawah Ijen conservation corridor. Ultrasonic IoT sensor bins broadcast live fill-level telemetry into a Dynamic Vehicle Routing Problem (DVRP) optimizer that computes energy-minimal ridge pickup routes and dispatches crew alerts automatically over the WhatsApp Cloud API.',
-    highlights: [
-      'Ultrasonic IoT node telemetry monitoring fill thresholds across trail sectors',
-      'Dynamic Vehicle Routing Problem (DVRP) path solver minimizing climb energy',
-      'Automated crew dispatch & incident notifications via WhatsApp Cloud API',
-    ],
-    stack: ['IoT Ultrasonic', 'DVRP Solver', 'WhatsApp Cloud API', 'Spatial GIS', 'Next.js'],
-    metrics: [
-      { label: 'LIVE NODE', value: 'IJENCARE.MY.ID' },
-      { label: 'ALGORITHM', value: 'DVRP ROUTING' },
-      { label: 'ALERTS', value: 'WA CLOUD API' },
-    ],
-    architectureNodes: [
-      { label: 'ULTRASONIC', sub: 'IOT SENSOR' },
-      { label: 'MQTT / API', sub: 'TELEMETRY' },
-      { label: 'DVRP SOLVER', sub: 'RIDGE ROUTE' },
-      { label: 'WA CLOUD API', sub: 'CREW DISPATCH' },
-    ],
-    liveUrl: 'https://waste.ijencare.my.id',
-    liveLabel: 'OPEN WASTE.IJENCARE.MY.ID',
-    repoUrl: 'https://github.com/OrangUwU',
-  },
-  {
-    id: 'portfolio-opek',
-    code: '03 / PORTFOLIO-OPEK',
-    title: 'PORTFOLIO-OPEK',
-    shortTitle: 'PORTFOLIO',
-    category: 'SPATIAL 3D EDITORIAL & WEBGL',
-    year: '2026',
-    accent: '#D4AF37',
-    alcoveMoodLabel: 'ALCOVE 03 // CHAMPAGNE GOLD',
-    tagline: 'Director’s Cut 3D Spatial Architecture Blending Mouse-Reveal Shaders & Editorial Motion',
-    description:
-      'Flagship spatial web showcase engineered for sustained 60–120 FPS performance across desktop and mobile viewports. Synthesizes Hubtown-inspired mouse-reveal CNC titanium shaders, Cartier-style lit 3D alcoves, Primland atmospheric elevation fog, and pure Web Audio acoustics into a calm, luxury experience.',
-    highlights: [
-      'Custom Hubtown-style mouse-reveal CNC surface & plasma singularity GLSL shaders',
-      'Zero-re-render ref-driven spline flight with Free-Orbit 3D Inspect Mode',
-      'Live GitHub & Open-Meteo telemetry paired with 3 live shader palettes',
-    ],
-    stack: ['Next.js', 'React Three Fiber', 'Three.js', 'GLSL', 'GSAP', 'Lenis'],
-    metrics: [
-      { label: 'TARGET', value: '60-120 FPS' },
-      { label: 'RENDERER', value: 'WEBGL2 / GLSL' },
-      { label: 'EDGE HOST', value: 'VERCEL' },
-    ],
-    architectureNodes: [
-      { label: 'LENIS + GSAP', sub: 'SPLINE SCRUB' },
-      { label: 'R3F / GLSL', sub: '5 CHAMBERS' },
-      { label: 'POSTFX GPU', sub: 'BLOOM + CA' },
-      { label: 'WEB AUDIO', sub: 'SYNTH DSP' },
-    ],
-    liveUrl: 'https://portfolioopek.vercel.app',
-    liveLabel: 'VISIT PORTFOLIOOPEK.VERCEL.APP',
-    repoUrl: 'https://github.com/OrangUwU',
-  },
-  {
-    id: 'kawah-ijen-research',
-    code: '04 / KAWAH IJEN RESEARCH',
-    title: 'KAWAH IJEN RESEARCH',
-    shortTitle: 'RESEARCH',
-    category: 'OPSI 2026 · IMPACT 2026 · IEFC 2026',
-    year: '2026',
-    accent: '#94A3B8',
-    alcoveMoodLabel: 'ALCOVE 04 // ATMOSPHERIC SLATE',
-    tagline: 'Intervensi Digital Inklusif pada Ekosistem Geowisata Kawah Ijen',
-    description:
-      'Lead scientific research conducted at SMAN 1 Giri Banyuwangi (XI-2 Saintek Arcanova) for OPSI & SMA Jatim Awards 2026, alongside IMPACT 2026 field research and IEFC 2026 systems architecture. Unites inclusive geotourism software engineering, smart IoT waste routing, and geopark telemetry for sustainable volcanic corridor operations.',
-    highlights: [
-      'Lead Researcher — "Intervensi Digital Inklusif pada Ekosistem Geowisata Kawah Ijen" (OPSI & SMA Jatim Awards 2026)',
-      'IMPACT 2026 Field Researcher · IEFC 2026 Systems Architect (waste.ijencare.my.id)',
-      'National English Olympiad 2025 Winner (90/100, 6th Place) & Finalist (87/100) · Rank #1 Grade 10',
-    ],
-    stack: ['Field Research', 'Spatial GIS', 'Systems Architecture', 'Geopark Telemetry', 'OPSI 2026'],
-    metrics: [
-      { label: 'OPSI 2026', value: 'LEAD RESEARCHER' },
-      { label: 'IEFC 2026', value: 'SYS ARCHITECT' },
-      { label: 'ENG OLYMPIAD', value: '90/100 (#6)' },
-    ],
-    architectureNodes: [
-      { label: 'FIELD STUDY', sub: 'KAWAH IJEN' },
-      { label: 'SPATIAL GIS', sub: 'DEM ANALYSIS' },
-      { label: 'DIGITAL ARCH', sub: 'OPSI / IEFC' },
-      { label: 'ECOSYSTEM', sub: 'INCLUSIVE' },
-    ],
-    liveUrl: 'https://github.com/OrangUwU',
-    liveLabel: 'VIEW RESEARCH @ORANGUWU',
-    repoUrl: 'https://github.com/OrangUwU',
-  },
-];
-
 export type CalloutId =
   | 'plasma-core'
   | 'vernier-ring'
@@ -336,7 +186,11 @@ type DiscreteEvent =
   | 'ijenPreset'
   | 'callout'
   | 'gallery'
-  | 'palette';
+  | 'palette'
+  | 'locale'
+  | 'viewMode'
+  | 'qrModal'
+  | 'toast';
 type Listener = () => void;
 
 const listeners: Record<DiscreteEvent, Set<Listener>> = {
@@ -353,27 +207,28 @@ const listeners: Record<DiscreteEvent, Set<Listener>> = {
   callout: new Set(),
   gallery: new Set(),
   palette: new Set(),
+  locale: new Set(),
+  viewMode: new Set(),
+  qrModal: new Set(),
+  toast: new Set(),
 };
+
+let toastTimer: number | null = null;
 
 /**
  * Mutable high-frequency runtime state shared between Lenis/GSAP, R3F useFrame, and DOM HUD refs.
  * Zero React re-renders during continuous scroll or 120 FPS animation loops.
  */
 export const spatialState = {
-  // Continuous scroll timeline (0.0 -> 1.0)
   scrollProgress: 0,
   targetScrollProgress: 0,
   scrollVelocity: 0,
   smoothVelocity: 0,
-
-  // Kinetic post-processing impulse (0..1, decays smoothly in PostFX useFrame)
   postPulse: 0,
 
-  // Physical core click shockwave wave timestamp & origin (drives radial particle wave in CursorRibbonTrail)
   coreShockwaveAt: -100,
   coreShockwaveOrigin: new THREE.Vector3(0, 0, 0),
 
-  // Pointer / touch tracking in NDC (-1..1) and world space
   pointerNdcX: 0,
   pointerNdcY: 0,
   pointerVelocity: 0,
@@ -381,7 +236,6 @@ export const spatialState = {
   pointerWorld: new THREE.Vector3(0, 0, 2),
   cursorLabel: null as string | null,
 
-  // Live 3D dynamic anchor coordinates updated in R3F useFrame -> projected to 2D SVG leader lines
   dynamicAnchors: {
     'plasma-core': new THREE.Vector3(0, 0, 0),
     'vernier-ring': new THREE.Vector3(2.45, 0.35, 0),
@@ -404,14 +258,15 @@ export const spatialState = {
     'ijen-smartnode': { x: 0, y: 0, visible: false },
   } as Record<CalloutId, ProjectedPoint>,
 
-  // Chamber 04 Project Alcoves rotation state
   galleryIndex: 0,
   galleryManualActive: false,
   galleryDragAngle: 0,
 
-  // Discrete states (trigger subscribed React UI updates ONLY when changed)
+  // Discrete UI states
   activeChamber: 0,
   theme: 'obsidian' as ThemeId,
+  locale: 'en' as Locale,
+  viewMode: '3d' as ViewMode,
   wireframeMode: false,
   wireframeBlend: 0,
   inspectMode: false,
@@ -421,6 +276,8 @@ export const spatialState = {
   webglReady: false,
   bootComplete: false,
   commandPaletteOpen: false,
+  qrModalOpen: false,
+  toastMessage: null as string | null,
   hoveredProjectId: null as string | null,
   selectedProjectId: null as string | null,
 
@@ -489,6 +346,52 @@ export const spatialState = {
     const next = order[(order.indexOf(this.theme) + 1) % order.length];
     this.setTheme(next);
     return next;
+  },
+
+  setLocale(next: Locale): void {
+    if (this.locale === next) return;
+    this.locale = next;
+    this.emit('locale');
+  },
+
+  toggleLocale(): Locale {
+    const next: Locale = this.locale === 'en' ? 'id' : 'en';
+    this.setLocale(next);
+    return next;
+  },
+
+  setViewMode(mode: ViewMode): void {
+    if (this.viewMode === mode) return;
+    this.viewMode = mode;
+    if (mode === '2d') {
+      this.inspectMode = false;
+      this.emit('inspect');
+    }
+    this.emit('viewMode');
+  },
+
+  toggleViewMode(): ViewMode {
+    const next: ViewMode = this.viewMode === '3d' ? '2d' : '3d';
+    this.setViewMode(next);
+    return next;
+  },
+
+  setQrModalOpen(open: boolean): void {
+    if (this.qrModalOpen === open) return;
+    this.qrModalOpen = open;
+    this.emit('qrModal');
+  },
+
+  showToast(message: string): void {
+    this.toastMessage = message;
+    this.emit('toast');
+    if (typeof window !== 'undefined') {
+      if (toastTimer !== null) window.clearTimeout(toastTimer);
+      toastTimer = window.setTimeout(() => {
+        this.toastMessage = null;
+        this.emit('toast');
+      }, 2600);
+    }
   },
 
   setInspectMode(enabled: boolean): void {

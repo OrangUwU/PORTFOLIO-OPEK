@@ -78,7 +78,7 @@ const PERSON_JSON_LD = {
   alternateName: ['Taufiq', 'Opek', 'OrangUwU'],
   birthDate: '2009-07-16',
   url: 'https://portfolioopek.vercel.app',
-  jobTitle: 'Spatial & Full-Stack Software Architect',
+  jobTitle: 'Full-Stack Mobile/Web Engineer & Geospatial Researcher',
   address: {
     '@type': 'PostalAddress',
     addressLocality: 'Banyuwangi',
